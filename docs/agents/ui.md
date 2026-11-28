@@ -268,7 +268,17 @@ App-layer durations live in `src/theme/motion.rs` (`DURATION_FAST` 150ms,
 `DURATION_NORMAL` 180ms, `DURATION_SLOW` 220ms, `DURATION_EMPHASIS` 280ms).
 Welcome field logos, form tunnel reveals and copy-feedback fades read those
 constants; longer welcome entrance choreography stays local to
-`workspace/welcome.rs`. Hover states are still instant. These things move:
+`workspace/welcome.rs`. Hover states are still instant.
+
+Chrome fonts follow the UI locale: when Simplified Chinese is active and no
+chrome face is stored, `Fonts::default_chrome_for` picks the first installed
+system CJK family (`PingFang SC`, `Hiragino Sans GB`, Noto Sans CJK, …) before
+falling back to IBM Plex Sans. Editor and grid stay on Lilex; CJK glyphs there
+still come from the text system's fallback. Do not bundle a commercial Chinese
+face. Switching Language to 简体中文 nudges chrome only while it is still the
+English default.
+
+These things move:
 
 - **The query-in-flight `Spinner`** (gpui-component's, built in `views.rs`),
   shown while a query runs beside a live **Cancel** button. It is

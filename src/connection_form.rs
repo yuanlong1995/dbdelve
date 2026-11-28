@@ -152,7 +152,14 @@ pub(crate) struct ConnectionForm {
     /// The target the target-dependent placeholders were last written for,
     /// whether a service was typed then, the root certificate's, the
     /// password's, and whether the host is an SRV name.
-    pub(crate) placeholders_for: Option<(Target, bool, &'static str, &'static str, bool)>,
+    pub(crate) placeholders_for: Option<(
+        Target,
+        bool,
+        String,
+        String,
+        bool,
+        crate::i18n::LanguagePreference,
+    )>,
     /// The URL field as of its last change, to tell a URL pasted whole from
     /// one being typed.
     pub(crate) last_url: SharedString,
@@ -262,7 +269,9 @@ impl ConnectionForm {
             _ => None,
         };
 
-        let url = cx.new(|cx| InputState::new(window, cx).placeholder("Paste a connection URL"));
+        let url = cx.new(|cx| {
+            InputState::new(window, cx).placeholder(crate::i18n::t("form.placeholder.url"))
+        });
         // The placeholder is the target's, written by `sync_placeholders`.
         let startup_script = cx.new(|cx| TextareaState::new(window, cx).auto_grow(3, 12));
         let name = cx.new(|cx| {
@@ -280,7 +289,7 @@ impl ConnectionForm {
         });
         let connection = cx.new(|cx| {
             InputState::new(window, cx)
-                .placeholder("DSN or connection string")
+                .placeholder(crate::i18n::t("form.placeholder.connection_string"))
                 .default_value(value(external.map(|external| external.connection.as_str())))
         });
         let engine = config.map(ConnectionConfig::engine).unwrap_or_default();
@@ -324,7 +333,7 @@ impl ConnectionForm {
         });
         let password = cx.new(|cx| {
             InputState::new(window, cx)
-                .placeholder("Optional")
+                .placeholder(crate::i18n::t("form.placeholder.optional"))
                 .default_value(value(
                     server
                         .map(|server| server.password.as_str())
@@ -336,7 +345,7 @@ impl ConnectionForm {
         let command = server.and_then(|server| server.password_command.as_ref());
         let password_command = cx.new(|cx| {
             InputState::new(window, cx)
-                .placeholder("May use %HOSTNAME% %PORT% %USERNAME%")
+                .placeholder(crate::i18n::t("form.placeholder.password_command"))
                 .default_value(value(command.map(|command| command.command.as_str())))
         });
         let password_expires = cx.new(|cx| {
@@ -351,14 +360,14 @@ impl ConnectionForm {
 
         let root_certificate = cx.new(|cx| {
             InputState::new(window, cx)
-                .placeholder("System trust store")
+                .placeholder(crate::i18n::t("form.placeholder.system_trust"))
                 .default_value(value(
                     server.and_then(|server| server.root_certificate.as_deref()),
                 ))
         });
         let ssh = config.and_then(ConnectionConfig::ssh);
         let [ssh_host, ssh_port, ssh_user, ssh_identity_file, ssh_run_as] = ssh_fields(ssh);
-        let mut input = |placeholder: &'static str, value: String| {
+        let mut input = |placeholder: String, value: String| {
             cx.new(|cx| {
                 InputState::new(window, cx)
                     .placeholder(placeholder)
@@ -369,35 +378,42 @@ impl ConnectionForm {
             .and_then(ConnectionConfig::ssm)
             .cloned()
             .unwrap_or_default();
-        let ssm_target = input("i-… or mi-…", ssm.target);
-        let ssm_profile = input("AWS default", ssm.profile.unwrap_or_default());
-        let ssm_region = input("AWS configured region", ssm.region.unwrap_or_default());
+        let optional = crate::i18n::t("form.placeholder.optional");
+        let ssm_target = input("i-… or mi-…".into(), ssm.target);
+        let ssm_profile = input("AWS default".into(), ssm.profile.unwrap_or_default());
+        let ssm_region = input(
+            "AWS configured region".into(),
+            ssm.region.unwrap_or_default(),
+        );
         let ssm_aws_cli = input(
-            "aws on PATH",
+            "aws on PATH".into(),
             ssm.aws_cli
                 .map(|p| p.display().to_string())
                 .unwrap_or_default(),
         );
         let ssm_plugin = input(
-            "session-manager-plugin on PATH",
+            "session-manager-plugin on PATH".into(),
             ssm.session_manager_plugin
                 .map(|p| p.display().to_string())
                 .unwrap_or_default(),
         );
-        let ssh_host = input("Host or ~/.ssh/config alias", ssh_host);
-        let ssh_port = input("22", ssh_port);
-        let ssh_user = input("Optional", ssh_user);
-        let ssh_identity_file = input("SSH agent", ssh_identity_file);
-        let ssh_run_as = input("SSH user", ssh_run_as);
+        let ssh_host = input(crate::i18n::t("form.placeholder.ssh_host"), ssh_host);
+        let ssh_port = input("22".into(), ssh_port);
+        let ssh_user = input(optional.clone(), ssh_user);
+        let ssh_identity_file = input(
+            crate::i18n::t("form.placeholder.ssh_agent"),
+            ssh_identity_file,
+        );
+        let ssh_run_as = input(crate::i18n::t("form.placeholder.ssh_user"), ssh_run_as);
         let ssh_passphrase = cx.new(|cx| {
             InputState::new(window, cx)
-                .placeholder("Optional")
+                .placeholder(optional.clone())
                 .default_value(value(ssh.map(|ssh| ssh.passphrase.as_str())))
                 .masked(true)
         });
         let account_name = cx.new(|cx| {
             InputState::new(window, cx)
-                .placeholder("Account identifier")
+                .placeholder(crate::i18n::t("form.placeholder.account"))
                 .default_value(value(account.map(|account| account.account.as_str())))
         });
         let private_key = cx.new(|cx| {
@@ -407,14 +423,14 @@ impl ConnectionForm {
         });
         let warehouse = cx.new(|cx| {
             InputState::new(window, cx)
-                .placeholder("Optional")
+                .placeholder(optional.clone())
                 .default_value(value(
                     account.and_then(|account| account.warehouse.as_deref()),
                 ))
         });
         let role = cx.new(|cx| {
             InputState::new(window, cx)
-                .placeholder("Optional")
+                .placeholder(optional.clone())
                 .default_value(value(account.and_then(|account| account.role.as_deref())))
         });
         let options = cx.new(|cx| {
@@ -424,10 +440,12 @@ impl ConnectionForm {
         });
         let service = cx.new(|cx| {
             InputState::new(window, cx)
-                .placeholder("Optional")
+                .placeholder(optional)
                 .default_value(value(config.and_then(ConnectionConfig::service)))
         });
-        let project_name = cx.new(|cx| InputState::new(window, cx).placeholder("Project name"));
+        let project_name = cx.new(|cx| {
+            InputState::new(window, cx).placeholder(crate::i18n::t("form.placeholder.project_name"))
+        });
         let time_zone = cx.new(|cx| {
             InputState::new(window, cx)
                 .placeholder("UTC")
@@ -444,7 +462,7 @@ impl ConnectionForm {
         }
         let statement_timeout = cx.new(|cx| {
             InputState::new(window, cx)
-                .placeholder("No limit")
+                .placeholder(crate::i18n::t("form.placeholder.no_limit"))
                 .default_value(
                     config
                         .map(ConnectionConfig::statement_timeout)
@@ -904,14 +922,16 @@ impl ConnectionForm {
             self.editing.is_some(),
         );
         let srv_name = self.host_is_srv_name();
+        let language = crate::i18n::current();
         let written = (
             self.target(),
             beside_a_service,
-            root_certificate,
-            password,
+            root_certificate.clone(),
+            password.clone(),
             srv_name,
+            language,
         );
-        if self.placeholders_for == Some(written) {
+        if self.placeholders_for == Some(written.clone()) {
             return;
         }
         self.placeholders_for = Some(written);
@@ -928,7 +948,7 @@ impl ConnectionForm {
             from_the_service(placeholders(self.target()))
         } else if self.target().fields() == Fields::Server {
             Placeholders {
-                host: "Required",
+                host: crate::i18n::t("form.placeholder.required"),
                 ..placeholders(self.target())
             }
         } else {
@@ -937,14 +957,14 @@ impl ConnectionForm {
         let passphrase = password_placeholder(false, self.editing.is_some());
         for (input, placeholder) in [
             (&self.root_certificate, SharedString::from(root_certificate)),
-            (&self.password, password.into()),
-            (&self.ssh_passphrase, passphrase.into()),
+            (&self.password, SharedString::from(password)),
+            (&self.ssh_passphrase, SharedString::from(passphrase)),
             (&self.name, SharedString::from(blank.name)),
-            (&self.host, blank.host.into()),
-            (&self.port, blank.port.into()),
-            (&self.database, blank.database.into()),
-            (&self.user, blank.user.into()),
-            (&self.path, blank.path.into()),
+            (&self.host, SharedString::from(blank.host)),
+            (&self.port, SharedString::from(blank.port)),
+            (&self.database, SharedString::from(blank.database)),
+            (&self.user, SharedString::from(blank.user)),
+            (&self.path, SharedString::from(blank.path)),
         ] {
             input.update(cx, |input, cx| {
                 input.set_placeholder(placeholder, window, cx)
@@ -952,7 +972,7 @@ impl ConnectionForm {
         }
         // A textarea, so not one of the inputs above.
         self.startup_script.update(cx, |input, cx| {
-            input.set_placeholder(blank.startup_script, window, cx)
+            input.set_placeholder(SharedString::from(blank.startup_script), window, cx)
         });
     }
 
@@ -1167,12 +1187,26 @@ pub(crate) fn starting_mode(copied_from: Option<Mode>) -> Mode {
 /// What a blank field means, field by field.
 pub(crate) struct Placeholders {
     pub(crate) name: String,
-    pub(crate) host: &'static str,
+    pub(crate) host: String,
     pub(crate) port: String,
-    pub(crate) database: &'static str,
-    pub(crate) user: &'static str,
-    pub(crate) path: &'static str,
-    pub(crate) startup_script: &'static str,
+    pub(crate) database: String,
+    pub(crate) user: String,
+    pub(crate) path: String,
+    pub(crate) startup_script: String,
+}
+
+/// Map a fixed English hint from [`Hints`] into the active UI language.
+fn localize_hint(hint: &str) -> String {
+    match hint {
+        "Optional" => crate::i18n::t("form.placeholder.optional"),
+        "Required" => crate::i18n::t("form.placeholder.required"),
+        "Named after the database" => crate::i18n::t("form.placeholder.named_after_database"),
+        "Named after the host" => crate::i18n::t("form.placeholder.named_after_host"),
+        "Named after the file" => crate::i18n::t("form.placeholder.named_after_file"),
+        "Blank for a database in memory" => crate::i18n::t("form.placeholder.blank_memory"),
+        "Statements run on every session" => crate::i18n::t("form.placeholder.startup_script"),
+        other => other.to_string(),
+    }
 }
 
 /// Read against `ConnectionConfig::server`, `account` and
@@ -1187,37 +1221,36 @@ pub(crate) fn placeholders(target: Target) -> Placeholders {
     Placeholders {
         name: match (target.fields(), plugin) {
             (Fields::ConnectionString, Some(plugin)) => external_name(plugin, engine),
-            (Fields::File, _) => "Named after the file".into(),
-            _ => hints.name.into(),
+            (Fields::File, _) => crate::i18n::t("form.placeholder.named_after_file"),
+            _ => localize_hint(hints.name),
         },
-        host: hints.host,
+        host: localize_hint(hints.host),
         port: engine
             .default_port()
             .map(|port| port.to_string())
             .unwrap_or_default(),
-        database: hints.database,
+        database: localize_hint(hints.database),
         // A plugin's driver decides, and a DSN can carry one of its own.
         user: if plugin.is_some() {
-            "Optional"
+            crate::i18n::t("form.placeholder.optional")
         } else {
-            hints.user
+            localize_hint(hints.user)
         },
-        path: hints.path,
-        startup_script: hints.startup_script,
+        path: localize_hint(hints.path),
+        startup_script: localize_hint(hints.startup_script),
     }
 }
-
-const FROM_THE_SERVICE: &str = "From the service";
 
 /// Beside a service, a blank host, port, database or user is its to fill. The
 /// port field is too narrow for the whole phrase.
 fn from_the_service(blank: Placeholders) -> Placeholders {
+    let from_service = crate::i18n::t("form.placeholder.from_service");
     Placeholders {
-        name: "Database, else the service".into(),
-        host: FROM_THE_SERVICE,
-        port: "Service".to_string(),
-        database: FROM_THE_SERVICE,
-        user: FROM_THE_SERVICE,
+        name: crate::i18n::t("form.placeholder.database_else_service"),
+        host: from_service.clone(),
+        port: crate::i18n::t("form.placeholder.service_port"),
+        database: from_service.clone(),
+        user: from_service,
         ..blank
     }
 }
@@ -1225,11 +1258,11 @@ fn from_the_service(blank: Placeholders) -> Placeholders {
 /// A file the service names replaces the trust store. A mode that does not
 /// verify never reaches that store on its own, so beside a service whether
 /// anything is checked is the service's to say.
-fn root_certificate_placeholder(mode: SslMode, beside_a_service: bool) -> &'static str {
+fn root_certificate_placeholder(mode: SslMode, beside_a_service: bool) -> String {
     match (beside_a_service, mode.checks_certificate()) {
-        (false, _) => "System trust store",
-        (true, true) => "Service, else system trust store",
-        (true, false) => FROM_THE_SERVICE,
+        (false, _) => crate::i18n::t("form.placeholder.system_trust"),
+        (true, true) => crate::i18n::t("form.placeholder.service_else_trust"),
+        (true, false) => crate::i18n::t("form.placeholder.from_service"),
     }
 }
 
@@ -1453,11 +1486,11 @@ fn login(
 
 /// What a blank Password field means: an edited profile's blank keeps the
 /// password saved for it.
-fn password_placeholder(from_command: bool, editing: bool) -> &'static str {
+fn password_placeholder(from_command: bool, editing: bool) -> String {
     match (from_command, editing) {
-        (true, _) => "From the command",
-        (false, true) => "Unchanged",
-        (false, false) => "Optional",
+        (true, _) => crate::i18n::t("form.placeholder.from_command"),
+        (false, true) => crate::i18n::t("form.placeholder.unchanged"),
+        (false, false) => crate::i18n::t("form.placeholder.optional"),
     }
 }
 
@@ -1736,6 +1769,7 @@ mod tests {
         use crate::db::Hints;
         use crate::sql::{Mode, startup_statements};
 
+        crate::i18n::apply(crate::i18n::LanguagePreference::English);
         let postgres = placeholders(Target::built_in(Engine::Postgres)).startup_script;
         assert_eq!(postgres, "SET search_path TO app, public;");
         for engine in Engine::ALL {
@@ -1750,7 +1784,7 @@ mod tests {
             }
             if example != Hints::DEFAULT.startup_script {
                 assert!(
-                    startup_statements(engine, Mode::ReadOnly, &[], example).is_ok(),
+                    startup_statements(engine, Mode::ReadOnly, &[], &example).is_ok(),
                     "{engine:?}: {example}"
                 );
             }
@@ -2126,6 +2160,7 @@ mod tests {
 
     #[test]
     fn a_blank_field_says_what_blank_means_for_the_engine() {
+        crate::i18n::apply(crate::i18n::LanguagePreference::English);
         let postgres = placeholders(Target::built_in(Engine::Postgres));
         assert_eq!(postgres.port, "5432");
         assert_eq!(postgres.database, "postgres");
@@ -2166,6 +2201,12 @@ mod tests {
             "Blank for a database in memory"
         );
         assert_eq!(placeholders(Target::built_in(Engine::Snowflake)).port, "");
+        crate::i18n::apply(crate::i18n::LanguagePreference::ZhHans);
+        assert_eq!(
+            placeholders(Target::built_in(Engine::Postgres)).user,
+            "必填"
+        );
+        crate::i18n::apply(crate::i18n::LanguagePreference::English);
     }
 
     #[test]
@@ -2247,6 +2288,7 @@ mod tests {
 
     #[test]
     fn a_blank_password_says_what_blank_means() {
+        crate::i18n::apply(crate::i18n::LanguagePreference::English);
         assert_eq!(password_placeholder(false, false), "Optional");
         assert_eq!(password_placeholder(false, true), "Unchanged");
         assert_eq!(password_placeholder(true, true), "From the command");

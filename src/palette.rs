@@ -83,7 +83,9 @@ const ALL_SCOPE_GROUP_ROWS: usize = 5;
 const RECENT_ROWS: usize = 5;
 /// How many confirmed rows the workspace remembers for the Recent group.
 pub const RECENTS_KEPT: usize = 8;
-const RECENT_GROUP: &str = "Recent";
+fn recent_group() -> SharedString {
+    crate::i18n::t("palette.recent").into()
+}
 /// The hover group of every row, for its actions button to show by.
 const ROW_GROUP: &str = "palette-row";
 
@@ -108,26 +110,26 @@ impl Scope {
         Scope::Connections,
     ];
 
-    pub fn title(self) -> &'static str {
-        match self {
-            Scope::All => "All",
-            Scope::Commands => "Commands",
-            Scope::Objects => "Objects",
-            Scope::Queries => "Queries",
-            Scope::History => "History",
-            Scope::Connections => "Connections",
-        }
+    pub fn title(self) -> String {
+        crate::i18n::t(match self {
+            Scope::All => "palette.scope.all",
+            Scope::Commands => "palette.scope.commands",
+            Scope::Objects => "palette.scope.objects",
+            Scope::Queries => "palette.scope.queries",
+            Scope::History => "palette.scope.history",
+            Scope::Connections => "palette.scope.connections",
+        })
     }
 
-    fn placeholder(self) -> &'static str {
-        match self {
-            Scope::All => "Search commands, tables, queries and connections…",
-            Scope::Commands => "Run a command…",
-            Scope::Objects => "Go to a table, view or routine…",
-            Scope::Queries => "Open a saved query…",
-            Scope::History => "Recall a statement you have run…",
-            Scope::Connections => "Switch to a connection…",
-        }
+    fn placeholder(self) -> String {
+        crate::i18n::t(match self {
+            Scope::All => "palette.placeholder.all",
+            Scope::Commands => "palette.placeholder.commands",
+            Scope::Objects => "palette.placeholder.objects",
+            Scope::Queries => "palette.placeholder.queries",
+            Scope::History => "palette.placeholder.history",
+            Scope::Connections => "palette.placeholder.connections",
+        })
     }
 
     fn step(self, delta: isize) -> Self {
@@ -222,63 +224,83 @@ impl Mode {
         }
     }
 
-    fn placeholder(self) -> &'static str {
+    fn placeholder(self) -> String {
         match self {
             Mode::Search(scope) => scope.placeholder(),
-            Mode::Font(_) => "Pick a font…",
-            Mode::Theme(None) => "Pick a theme…",
-            Mode::Theme(Some(Appearance::Light)) => "Pick a light theme…",
-            Mode::Theme(Some(Appearance::Dark)) => "Pick a dark theme…",
-            Mode::ImportTheme(..) => "Import a theme…",
-            Mode::Database => "Switch database…",
-            Mode::Schema(SchemaPick::Activate) => "Switch schema…",
-            Mode::Schema(SchemaPick::Export) => "Export a schema…",
-            Mode::Columns => "Go to a column…",
-            Mode::RowLimit => "Set the row limit…",
-            Mode::Engine => "Pick an engine…",
-            Mode::ImportProject => "Choose the project they join…",
-            Mode::References => "Open a referencing table…",
-            Mode::ConnectionActions(_) | Mode::ProjectActions(_) => "Pick an action…",
-            Mode::MoveToProject(_) => "Move to a project…",
-            Mode::NameProject(None) => "Name the new project…",
-            Mode::NameProject(Some(_)) => "Rename the project…",
-            Mode::Projects(ProjectVerb::Rename) => "Rename a project…",
-            Mode::Projects(ProjectVerb::Delete) => "Delete a project…",
-            Mode::DeleteQuery => "Delete a saved query…",
-            Mode::Confirm(Target::Connection(_) | Target::Unavailable(_)) => {
-                "Remove this connection?"
+            Mode::Font(_) => crate::i18n::t("palette.placeholder.font"),
+            Mode::Theme(None) => crate::i18n::t("palette.placeholder.theme"),
+            Mode::Theme(Some(Appearance::Light)) => {
+                crate::i18n::t("palette.placeholder.theme_light")
             }
-            Mode::Confirm(Target::Project(_)) => "Delete this project?",
+            Mode::Theme(Some(Appearance::Dark)) => crate::i18n::t("palette.placeholder.theme_dark"),
+            Mode::ImportTheme(..) => crate::i18n::t("palette.placeholder.import_theme"),
+            Mode::Database => crate::i18n::t("palette.placeholder.database"),
+            Mode::Schema(SchemaPick::Activate) => crate::i18n::t("palette.placeholder.schema"),
+            Mode::Schema(SchemaPick::Export) => crate::i18n::t("palette.placeholder.export_schema"),
+            Mode::Columns => crate::i18n::t("palette.placeholder.columns"),
+            Mode::RowLimit => crate::i18n::t("palette.placeholder.row_limit"),
+            Mode::Engine => crate::i18n::t("palette.placeholder.engine"),
+            Mode::ImportProject => crate::i18n::t("palette.placeholder.import_project"),
+            Mode::References => crate::i18n::t("palette.placeholder.references"),
+            Mode::ConnectionActions(_) | Mode::ProjectActions(_) => {
+                crate::i18n::t("palette.placeholder.action")
+            }
+            Mode::MoveToProject(_) => crate::i18n::t("palette.placeholder.move_project"),
+            Mode::NameProject(None) => crate::i18n::t("palette.placeholder.name_project"),
+            Mode::NameProject(Some(_)) => {
+                crate::i18n::t("palette.placeholder.rename_project_field")
+            }
+            Mode::Projects(ProjectVerb::Rename) => {
+                crate::i18n::t("palette.placeholder.rename_project")
+            }
+            Mode::Projects(ProjectVerb::Delete) => {
+                crate::i18n::t("palette.placeholder.delete_project")
+            }
+            Mode::DeleteQuery => crate::i18n::t("palette.placeholder.delete_query"),
+            Mode::Confirm(Target::Connection(_) | Target::Unavailable(_)) => {
+                crate::i18n::t("palette.placeholder.confirm_connection")
+            }
+            Mode::Confirm(Target::Project(_)) => {
+                crate::i18n::t("palette.placeholder.confirm_project")
+            }
         }
     }
 
     /// The one pill a picker shows in place of the scopes, naming its list.
-    fn title(self) -> &'static str {
+    fn title(self) -> String {
         match self {
             Mode::Search(scope) => scope.title(),
-            Mode::Font(FontSlot::Chrome) => "Chrome font",
-            Mode::Font(FontSlot::Editor) => "Editor font",
-            Mode::Font(FontSlot::Grid) => "Grid font",
-            Mode::Theme(None) => "Themes",
-            Mode::Theme(Some(side)) => side.theme_label(),
-            Mode::ImportTheme(..) => "Import theme",
-            Mode::Database => "Databases",
-            Mode::Schema(_) => "Schemas",
-            Mode::Columns => "Columns",
-            Mode::RowLimit => "Row limit",
-            Mode::Engine => "Engines",
-            Mode::ImportProject => "Project",
-            Mode::References => "Referenced by",
-            Mode::DeleteQuery => "Delete query",
-            Mode::ConnectionActions(_) => "Connection",
-            Mode::ProjectActions(_) => "Project",
-            Mode::MoveToProject(_) => "Move to project",
-            Mode::NameProject(None) => "New project",
-            Mode::NameProject(Some(_)) | Mode::Projects(ProjectVerb::Rename) => "Rename project",
-            Mode::Projects(ProjectVerb::Delete) | Mode::Confirm(Target::Project(_)) => {
-                "Delete project"
+            Mode::Font(FontSlot::Chrome) => crate::i18n::t("palette.title.chrome_font"),
+            Mode::Font(FontSlot::Editor) => crate::i18n::t("palette.title.editor_font"),
+            Mode::Font(FontSlot::Grid) => crate::i18n::t("palette.title.grid_font"),
+            Mode::Theme(None) => crate::i18n::t("palette.title.themes"),
+            Mode::Theme(Some(Appearance::Light)) => {
+                crate::i18n::t("settings.row.light_theme.title")
             }
-            Mode::Confirm(Target::Connection(_) | Target::Unavailable(_)) => "Remove connection",
+            Mode::Theme(Some(Appearance::Dark)) => crate::i18n::t("settings.row.dark_theme.title"),
+            Mode::ImportTheme(..) => crate::i18n::t("palette.title.import_theme"),
+            Mode::Database => crate::i18n::t("palette.title.databases"),
+            Mode::Schema(_) => crate::i18n::t("palette.title.schemas"),
+            Mode::Columns => crate::i18n::t("palette.title.columns"),
+            Mode::RowLimit => crate::i18n::t("palette.title.row_limit"),
+            Mode::Engine => crate::i18n::t("palette.title.engines"),
+            Mode::ImportProject | Mode::ProjectActions(_) => {
+                crate::i18n::t("palette.title.project")
+            }
+            Mode::References => crate::i18n::t("palette.title.referenced_by"),
+            Mode::DeleteQuery => crate::i18n::t("palette.title.delete_query"),
+            Mode::ConnectionActions(_) => crate::i18n::t("palette.title.connection"),
+            Mode::MoveToProject(_) => crate::i18n::t("palette.title.move_to_project"),
+            Mode::NameProject(None) => crate::i18n::t("palette.title.new_project"),
+            Mode::NameProject(Some(_)) | Mode::Projects(ProjectVerb::Rename) => {
+                crate::i18n::t("palette.title.rename_project")
+            }
+            Mode::Projects(ProjectVerb::Delete) | Mode::Confirm(Target::Project(_)) => {
+                crate::i18n::t("palette.title.delete_project")
+            }
+            Mode::Confirm(Target::Connection(_) | Target::Unavailable(_)) => {
+                crate::i18n::t("palette.title.remove_connection")
+            }
         }
     }
 
@@ -700,7 +722,7 @@ enum Group {
     /// group stands beside it, when it is headed by its scope.
     Bare,
     /// A header the palette names itself.
-    Named(&'static str),
+    Named(SharedString),
     /// A project, by its index, under its name.
     Project(usize, SharedString),
 }
@@ -867,14 +889,14 @@ fn arrange(
 
     let mut groups: Vec<(Group, Vec<usize>)> = Vec::new();
     if !recent.is_empty() {
-        groups.push((Group::Named(RECENT_GROUP), recent.clone()));
+        groups.push((Group::Named(recent_group()), recent.clone()));
     }
     for ((index, item), _) in ranked {
         if recent.contains(&index) {
             continue;
         }
         let group = match scope {
-            Some(Scope::All) => Group::Named(item.scope.title()),
+            Some(Scope::All) => Group::Named(item.scope.title().into()),
             _ => item.group.clone(),
         };
         match groups.iter_mut().find(|(key, _)| *key == group) {
@@ -921,7 +943,7 @@ fn branch(item: &Item) -> Branch {
     }
     match item.group {
         Group::Project(at, _) => Branch::Project(at),
-        Group::Named(MANAGE) => Branch::Manage,
+        Group::Named(ref name) if name.as_ref() == MANAGE => Branch::Manage,
         _ => Branch::Loose,
     }
 }
@@ -994,8 +1016,8 @@ fn tree(items: &[Item], query: &Query, fuzzy: &mut Fuzzy, collapsed: &HashSet<St
     }
     projects.sort_by_key(|(best, _)| *best);
 
-    let loose_header = loose.first().and_then(|&index| match items[index].group {
-        Group::Named(name) => Some(SharedString::from(name)),
+    let loose_header = loose.first().and_then(|&index| match &items[index].group {
+        Group::Named(name) => Some(name.clone()),
         _ if !projects.is_empty() || !manage.is_empty() => Some(Scope::Connections.title().into()),
         _ => None,
     });
@@ -2057,34 +2079,34 @@ impl Palette {
                 },
             ),
             Mode::Search(Scope::Objects) if self.catalog_loading => (
-                "Loading database objects…".to_string(),
-                "They are listed here as soon as they arrive.".to_string(),
+                crate::i18n::t("palette.empty.loading_objects"),
+                crate::i18n::t("palette.empty.loading_objects_hint"),
             ),
             Mode::Search(Scope::History) if self.history.status != HistoryStatus::All => (
                 format!("No {} runs", self.history.status.title().to_lowercase()),
                 "Show All to see every statement.".to_string(),
             ),
             Mode::Search(Scope::Connections) if self.import_pending => (
-                "Connections are on hold".to_string(),
-                "Choose where the imported connections go first.".to_string(),
+                crate::i18n::t("palette.empty.connections_hold"),
+                crate::i18n::t("palette.empty.connections_hold_hint"),
             ),
             // `cmd+p` opens on Objects, which is empty on a connection that
             // has none.
             Mode::Search(scope) if self.query.is_empty() && scope != Scope::All => (
-                format!("No {} here", scope.title().to_lowercase()),
-                "Press Tab to search another scope.".to_string(),
+                crate::i18n::t_replace("palette.empty.no_scope", &[("{scope}", &scope.title())]),
+                crate::i18n::t("palette.empty.press_tab"),
             ),
             Mode::Search(Scope::All) => (
-                "No results".to_string(),
-                "Try another word, or fewer letters of it.".to_string(),
+                crate::i18n::t("palette.empty.no_results"),
+                crate::i18n::t("palette.empty.try_another"),
             ),
             Mode::Search(_) => (
-                "No results".to_string(),
-                "Try another word, or press Tab to search another scope.".to_string(),
+                crate::i18n::t("palette.empty.no_results"),
+                crate::i18n::t("palette.empty.try_or_tab"),
             ),
             _ => (
-                "No results".to_string(),
-                "Try another word, or fewer letters of it.".to_string(),
+                crate::i18n::t("palette.empty.no_results"),
+                crate::i18n::t("palette.empty.try_another"),
             ),
         };
         div()
@@ -2310,10 +2332,11 @@ impl Render for Palette {
 /// A scope, as a pill: the one in force tinted with the accent, the rest plain.
 fn scope_pill(
     id: impl Into<gpui::ElementId>,
-    label: &'static str,
+    label: impl Into<SharedString>,
     selected: bool,
     t: Theme,
 ) -> gpui::Stateful<gpui::Div> {
+    let label = label.into();
     div()
         .id(id)
         .flex()
@@ -2600,14 +2623,14 @@ fn connection_items(workspace: &Workspace) -> Vec<Item> {
         Item::new("New connection…", icon::PLUS, Command::NewConnection)
             .keys(chord_for("new_connection", overrides))
             .scope(Scope::Connections)
-            .group(Group::Named(MANAGE))
+            .group(Group::Named(MANAGE.into()))
             .beyond_all(),
     );
     items.push(
         Item::new("New project…", icon::ADD_TO_PROJECT, Command::NewProject)
             .keys(chord_for("new_project", overrides))
             .scope(Scope::Connections)
-            .group(Group::Named(MANAGE))
+            .group(Group::Named(MANAGE.into()))
             .beyond_all(),
     );
     items
@@ -2655,7 +2678,7 @@ fn listed_connections(
         let header = match group {
             Some(at) => Group::Project(at, projects[at].name.clone().into()),
             None if projects.is_empty() => Group::Bare,
-            None => Group::Named(NO_PROJECT),
+            None => Group::Named(NO_PROJECT.into()),
         };
         if let Some(at) = group {
             let held = project_of.iter().filter(|of| **of == group).count();
@@ -2740,7 +2763,7 @@ fn connection_action_items(workspace: &Workspace, index: usize) -> Vec<Item> {
         .iter()
         .position(|project| project.connections.contains(&profile.id));
     let row = |label: String, icon: &'static str, command: Command, group: &'static str| {
-        Item::new(label, icon, command).group(Group::Named(group))
+        Item::new(label, icon, command).group(Group::Named(group.into()))
     };
     let mut items = Vec::new();
     if Some(index) != workspace.active {
@@ -2792,7 +2815,7 @@ fn connection_action_items(workspace: &Workspace, index: usize) -> Vec<Item> {
         items.extend(project_action_items(
             at,
             &workspace.projects[at],
-            Group::Named(PROJECT),
+            Group::Named(PROJECT.into()),
         ));
     }
     items
@@ -3265,7 +3288,7 @@ fn theme_items(side: Option<Appearance>, picked: &str) -> Vec<Item> {
             Command::SetTheme(side, Box::new(candidate)),
         )
         .hint(hint)
-        .group(Group::Named("Themes"))
+        .group(Group::Named("Themes".into()))
     });
     let imports = user::Source::ALL.into_iter().map(|source| {
         Item::new(
@@ -3273,7 +3296,7 @@ fn theme_items(side: Option<Appearance>, picked: &str) -> Vec<Item> {
             icon::PLUS,
             Command::BrowseThemes(source, side),
         )
-        .group(Group::Named("Import"))
+        .group(Group::Named("Import".into()))
     });
     themes.chain(imports).collect()
 }
@@ -3553,7 +3576,7 @@ fn update_items(update: &update::Update) -> Vec<Item> {
 }
 
 fn command(label: &str, icon: &'static str, command: Command, group: &'static str) -> Item {
-    Item::new(label, icon, command).group(Group::Named(group))
+    Item::new(label, icon, command).group(Group::Named(group.into()))
 }
 
 fn with_chord(item: Item, id: &str, overrides: &HashMap<String, String>) -> Item {
@@ -4896,7 +4919,7 @@ mod tests {
             .scope(scope)
             .group(match group {
                 "" => Group::Bare,
-                name => Group::Named(name),
+                name => Group::Named(name.into()),
             })
     }
 
@@ -5092,7 +5115,7 @@ mod tests {
             HistoryView::default(),
         )
         .rows;
-        assert_eq!(rows[..2], [Row::Header(RECENT_GROUP.into()), Row::Item(1)]);
+        assert_eq!(rows[..2], [Row::Header(recent_group()), Row::Item(1)]);
     }
 
     #[test]

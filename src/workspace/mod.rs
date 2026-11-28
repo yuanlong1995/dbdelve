@@ -739,8 +739,20 @@ impl Workspace {
                 workspace.settings.grid_font_size = grid_font_size;
                 layout::set_chrome_font_size(chrome_font_size);
                 layout::set_grid_font_size(grid_font_size);
+                // Language before fonts: chrome's CJK default follows the
+                // resolved locale, and welcome/settings strings do too.
+                workspace.settings.language =
+                    crate::i18n::LanguagePreference::from_slug(stored_settings.language.as_deref());
+                crate::i18n::apply(workspace.settings.language);
                 let available = cx.text_system().all_font_names();
-                install_fonts(restored_fonts(stored_fonts, &available), cx);
+                install_fonts(
+                    restored_fonts(
+                        stored_fonts,
+                        &available,
+                        workspace.settings.language.resolve(),
+                    ),
+                    cx,
+                );
                 workspace.settings.opacity = restored_opacity(stored_settings.opacity);
                 workspace.settings.theme_opacity = stored_settings
                     .theme_opacity
@@ -822,9 +834,6 @@ impl Workspace {
                 workspace.settings.show_sizes = stored_settings.sidebar_show_sizes.unwrap_or(true);
                 workspace.settings.files_order =
                     crate::explorer::FilesOrder::from_slug(stored_settings.files_order.as_deref());
-                workspace.settings.language =
-                    crate::i18n::LanguagePreference::from_slug(stored_settings.language.as_deref());
-                crate::i18n::apply(workspace.settings.language);
                 // Ahead of the restore, which must not prune grids an
                 // unavailable profile under the same id still owns.
                 workspace.unavailable = unavailable;
@@ -1291,6 +1300,26 @@ impl Workspace {
         }
         self.settings.language = language;
         crate::i18n::apply(language);
+        // Soft nudge only: if chrome is still the English bundled default and
+        // Chinese is now active, prefer a system CJK face when one is installed.
+        // An explicit pick is left alone.
+        let resolved = language.resolve();
+        let available = cx.text_system().all_font_names();
+        let preferred = theme::Fonts::default_chrome_for(resolved, &available);
+        let current = fonts(cx).chrome.to_string();
+        if resolved == crate::i18n::ResolvedLocale::ZhHans
+            && current == theme::Fonts::DEFAULT_CHROME
+            && preferred != theme::Fonts::DEFAULT_CHROME
+        {
+            let mut picked = fonts(cx).clone();
+            picked.chrome = preferred.into();
+            install_fonts(picked, cx);
+        }
+        if let Some(form) = &mut self.form {
+            // Language is part of the placeholder cache key; clear so the next
+            // sync rewrites field hints in the new language.
+            form.placeholders_for = None;
+        }
         self.remember_profiles(cx);
         cx.notify();
     }
