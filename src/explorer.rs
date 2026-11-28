@@ -478,10 +478,13 @@ pub fn tree(catalog: &Catalog, filter: &str) -> ExplorerTree {
             // A schema whose relations are not read yet holds one row saying
             // so until its row is opened and they are.
             if let Some(failed) = catalog.unread.get(&schema.name) {
-                let text = failed.as_deref().unwrap_or(crate::sidebar::LOADING);
+                let text = failed
+                    .as_deref()
+                    .map(str::to_string)
+                    .unwrap_or_else(|| crate::i18n::t("explorer.loading"));
                 groups.insert(
                     0,
-                    TreeItem::new(unread_row(&schema.name), text.to_string()).disabled(true),
+                    TreeItem::new(unread_row(&schema.name), text).disabled(true),
                 );
             }
 
@@ -538,10 +541,10 @@ impl FilesOrder {
             .unwrap_or_default()
     }
 
-    pub fn label(self) -> &'static str {
+    pub fn label(self) -> String {
         match self {
-            FilesOrder::Name => "Sort by Name",
-            FilesOrder::Added => "Sort by Date Added",
+            FilesOrder::Name => crate::i18n::t("explorer.sort_by_name"),
+            FilesOrder::Added => crate::i18n::t("explorer.sort_by_added"),
         }
     }
 }
@@ -581,7 +584,7 @@ pub fn files(
     let items = match children.is_empty() {
         true => Vec::new(),
         false => vec![
-            TreeItem::new(FILES_GROUP, "Files")
+            TreeItem::new(FILES_GROUP, crate::i18n::t("explorer.files"))
                 .expanded(true)
                 .children(children),
         ],
@@ -817,8 +820,8 @@ impl Shortcuts {
     pub fn unused_name(&self) -> String {
         (1..)
             .map(|n| match n {
-                1 => "New Folder".to_string(),
-                n => format!("New Folder {n}"),
+                1 => crate::i18n::t("explorer.new_folder"),
+                n => crate::i18n::t_replace("explorer.new_folder_n", &[("{n}", &n.to_string())]),
             })
             .find(|name| folder_name_refusal(name, None, &self.folders).is_none())
             .expect("the names run out before the folders do")
@@ -1205,7 +1208,7 @@ pub fn shortcuts(
     let mut items = Vec::new();
     if !pinned.is_empty() {
         items.push(
-            TreeItem::new(PINNED_GROUP, "Pinned")
+            TreeItem::new(PINNED_GROUP, crate::i18n::t("explorer.pinned"))
                 .expanded(true)
                 .children(pinned),
         );
@@ -1404,9 +1407,27 @@ fn relation_item(
 }
 
 fn category(label: &'static str, schema: &str, children: Vec<TreeItem>) -> TreeItem {
-    TreeItem::new(format!("category-{label}-{schema}"), label)
+    // The English slug stays in the id so folds and counts keep working across
+    // locales; only the painted label follows the UI language.
+    TreeItem::new(format!("category-{label}-{schema}"), category_label(label))
         .expanded(true)
         .children(children)
+}
+
+fn category_label(slug: &str) -> String {
+    let key = match slug {
+        "Tables" => "explorer.category.tables",
+        "Partitioned Tables" => "explorer.category.partitioned_tables",
+        "Views" => "explorer.category.views",
+        "Materialized Views" => "explorer.category.materialized_views",
+        "Foreign Tables" => "explorer.category.foreign_tables",
+        "Dictionaries" => "explorer.category.dictionaries",
+        "Functions" => "explorer.category.functions",
+        "Procedures" => "explorer.category.procedures",
+        "Sequences" => "explorer.category.sequences",
+        _ => return slug.to_string(),
+    };
+    crate::i18n::t(key)
 }
 
 pub fn preview_sql(
@@ -1521,22 +1542,25 @@ pub fn relation_copies(
     schema: &str,
     relation: &str,
     kind: RelationKind,
-) -> [Vec<(&'static str, Option<String>)>; 2] {
+) -> [Vec<(String, Option<String>)>; 2] {
     let engine = target.engine;
-    let mut reads = vec![("Copy Name", Some(relation.to_string()))];
+    let mut reads = vec![(
+        crate::i18n::t("explorer.menu.copy_name"),
+        Some(relation.to_string()),
+    )];
     if target.copies_ddl() {
-        reads.push(("Copy DDL", None));
+        reads.push((crate::i18n::t("explorer.menu.copy_ddl"), None));
     }
     if let Some(sql) = select_top_sql(engine, schema, relation) {
-        reads.push(("Copy SELECT (Top 100)", Some(sql)));
+        reads.push((crate::i18n::t("explorer.menu.copy_select_top"), Some(sql)));
     }
     let mut writes = Vec::new();
     if let Some(sql) = drop_sql(engine, schema, relation, kind) {
-        writes.push(("Copy DROP", Some(sql)));
+        writes.push((crate::i18n::t("explorer.menu.copy_drop"), Some(sql)));
     }
     if matches!(kind, RelationKind::Table | RelationKind::PartitionedTable) {
         writes.push((
-            "Copy TRUNCATE",
+            crate::i18n::t("explorer.menu.copy_truncate"),
             Some(truncate_sql(engine, schema, relation)),
         ));
     }
@@ -1870,6 +1894,7 @@ mod tests {
 
     #[test]
     fn partitions_nest_under_their_parent_instead_of_their_category() {
+        crate::i18n::apply(crate::i18n::LanguagePreference::English);
         let explorer = tree(&partitioned_catalog(), "");
         let categories = &explorer.items[0].children;
 
@@ -1953,6 +1978,7 @@ mod tests {
         assert_eq!(items.len(), 1);
         assert_eq!(items[0].label, "public");
         assert_eq!(items[0].children.len(), 1);
+        crate::i18n::apply(crate::i18n::LanguagePreference::English);
         assert_eq!(items[0].children[0].label, "Functions");
         assert_eq!(
             items[0].children[0].children[0].label,
@@ -1962,6 +1988,7 @@ mod tests {
 
     #[test]
     fn each_object_kind_gets_its_own_category() {
+        crate::i18n::apply(crate::i18n::LanguagePreference::English);
         let explorer = tree(&catalog(), "public");
         let categories = &explorer.items[0].children;
 
@@ -2022,6 +2049,7 @@ mod tests {
             chip(&[&files_listed[0], &files_listed[1]]),
             "orders.sql — reports"
         );
+        crate::i18n::apply(crate::i18n::LanguagePreference::English);
         assert_eq!(listed.items[0].label.as_ref(), "Files");
         let narrowed = files(
             &files_listed,
@@ -2508,6 +2536,7 @@ mod tests {
 
     #[test]
     fn pins_come_first_in_the_order_pinned_and_a_pinned_folder_moves_into_them() {
+        crate::i18n::apply(crate::i18n::LanguagePreference::English);
         let shortcuts = Shortcuts {
             folders: vec![
                 folder("gamma", Vec::new()),
@@ -2849,6 +2878,7 @@ mod tests {
 
     #[test]
     fn the_filter_reaches_into_folders_and_pins() {
+        crate::i18n::apply(crate::i18n::LanguagePreference::English);
         let shortcuts = Shortcuts {
             folders: vec![
                 folder("Reports", vec![relation("public", "accounts")]),
@@ -2937,6 +2967,7 @@ mod tests {
             Err("A folder named Reports already exists.".into())
         );
         assert!(shortcuts.add_folder("").is_err());
+        crate::i18n::apply(crate::i18n::LanguagePreference::English);
         assert_eq!(shortcuts.unused_name(), "New Folder");
         shortcuts.add_folder("New Folder").unwrap();
         assert_eq!(shortcuts.unused_name(), "New Folder 2");
@@ -3579,6 +3610,7 @@ mod tests {
 
     #[test]
     fn copy_name_is_the_first_thing_a_relation_menu_copies() {
+        crate::i18n::apply(crate::i18n::LanguagePreference::English);
         for name in ["birds", "b\"ü rds"] {
             let [reads, _] = relation_copies(
                 Target::built_in(Engine::Postgres),
@@ -3588,7 +3620,7 @@ mod tests {
             );
             assert_eq!(
                 reads[0],
-                ("Copy Name", Some(name.to_string())),
+                ("Copy Name".to_string(), Some(name.to_string())),
                 "the name as the catalog lists it, unquoted"
             );
         }

@@ -328,7 +328,12 @@ pub(crate) fn schema_row_is_a_database(levels: Levels) -> bool {
 }
 
 /// What a connection that has nothing to list says in its one row.
+/// English spelling kept for tests that pin the active locale to English.
 pub(crate) const LOADING: &str = "Loading…";
+
+pub(crate) fn loading_label() -> String {
+    crate::i18n::t("explorer.loading")
+}
 
 /// How much of a connection is known.
 pub(crate) enum Content {
@@ -532,15 +537,15 @@ pub(crate) fn node_actions(kind: NodeKind, name: &str, target: Target) -> Vec<No
 
 impl NodeAction {
     /// What a menu and the palette call it.
-    pub(crate) fn label(&self) -> &'static str {
+    pub(crate) fn label(&self) -> String {
         match self {
-            NodeAction::NewQueryHere => "New Query Here",
-            NodeAction::CopyName(_) => "Copy Name",
-            NodeAction::ShowDdl => "Show DDL",
-            NodeAction::ShowGrants => "Show Grants",
-            NodeAction::Refresh => "Refresh",
-            NodeAction::FilterDatabases => "Filter Databases",
-            NodeAction::FilterTables => "Filter Tables",
+            NodeAction::NewQueryHere => crate::i18n::t("explorer.menu.new_query_here"),
+            NodeAction::CopyName(_) => crate::i18n::t("explorer.menu.copy_name"),
+            NodeAction::ShowDdl => crate::i18n::t("explorer.menu.show_ddl"),
+            NodeAction::ShowGrants => crate::i18n::t("explorer.menu.show_grants"),
+            NodeAction::Refresh => crate::i18n::t("explorer.menu.refresh"),
+            NodeAction::FilterDatabases => crate::i18n::t("explorer.menu.filter_databases"),
+            NodeAction::FilterTables => crate::i18n::t("explorer.menu.filter_tables"),
         }
     }
 }
@@ -637,14 +642,14 @@ pub(crate) enum SelectionAction {
 
 impl SelectionAction {
     /// What a menu and the palette call it.
-    pub(crate) fn label(self) -> &'static str {
+    pub(crate) fn label(self) -> String {
         match self {
-            SelectionAction::OpenAll => "Open All",
-            SelectionAction::CopyNames => "Copy Names",
-            SelectionAction::CopyDdl => "Copy DDL",
-            SelectionAction::ShowDdl => "Show DDL",
-            SelectionAction::Pin => "Pin",
-            SelectionAction::Refresh => "Refresh",
+            SelectionAction::OpenAll => crate::i18n::t("explorer.menu.open_all"),
+            SelectionAction::CopyNames => crate::i18n::t("explorer.menu.copy_names"),
+            SelectionAction::CopyDdl => crate::i18n::t("explorer.menu.copy_ddl"),
+            SelectionAction::ShowDdl => crate::i18n::t("explorer.menu.show_ddl"),
+            SelectionAction::Pin => crate::i18n::t("explorer.menu.pin"),
+            SelectionAction::Refresh => crate::i18n::t("explorer.menu.refresh"),
         }
     }
 }
@@ -1003,12 +1008,12 @@ fn connection_item(
             tree.unloaded.insert(id.clone());
             (
                 false,
-                vec![notice(tree, connection.id, None, "loading", LOADING)],
+                vec![notice(tree, connection.id, None, "loading", &loading_label())],
             )
         }
         Content::Loading => (
             followed,
-            vec![notice(tree, connection.id, None, "loading", LOADING)],
+            vec![notice(tree, connection.id, None, "loading", &loading_label())],
         ),
         Content::Failed(text) => (
             followed,
@@ -1185,14 +1190,14 @@ fn users_item(
                 return None;
             }
             tree.unloaded.insert(id.clone());
-            (false, vec![notice_row(tree, LOADING)])
+            (false, vec![notice_row(tree, &loading_label())])
         }
         RolesListing::Loading | RolesListing::Failed(_) | RolesListing::Denied(_)
             if search.filtering && !named =>
         {
             return None;
         }
-        RolesListing::Loading => (followed, vec![notice_row(tree, LOADING)]),
+        RolesListing::Loading => (followed, vec![notice_row(tree, &loading_label())]),
         RolesListing::Failed(text) | RolesListing::Denied(text) => {
             (followed, vec![notice_row(tree, &text)])
         }
@@ -1289,13 +1294,13 @@ fn others_items(
                 tree.unloaded.insert(row.clone());
                 (
                     false,
-                    vec![notice(tree, profile, Some(&database), "loading", LOADING)],
+                    vec![notice(tree, profile, Some(&database), "loading", &loading_label())],
                     None,
                 )
             }
             Content::Loading => (
                 followed,
-                vec![notice(tree, profile, Some(&database), "loading", LOADING)],
+                vec![notice(tree, profile, Some(&database), "loading", &loading_label())],
                 None,
             ),
             Content::Failed(text) => (

@@ -1708,26 +1708,33 @@ impl ExportMenu {
         };
         let menu = menu
             .item(
-                PopupMenuItem::new("Copy Results").on_click(move |_, _, cx| {
-                    _ = copy.update(cx, |workspace, cx| {
-                        workspace.copy_results_as(ClipboardFormat::Tsv, cx);
-                    });
-                }),
+                PopupMenuItem::new(crate::i18n::t("status.copy_results")).on_click(
+                    move |_, _, cx| {
+                        _ = copy.update(cx, |workspace, cx| {
+                            workspace.copy_results_as(ClipboardFormat::Tsv, cx);
+                        });
+                    },
+                ),
             )
-            .submenu("Copy Results As", window, cx, move |submenu, _, _| {
-                ClipboardFormat::ALL
-                    .into_iter()
-                    .fold(submenu, |submenu, format| {
-                        let workspace = formats.clone();
-                        submenu.item(PopupMenuItem::new(format.label()).on_click(
-                            move |_, _, cx| {
-                                _ = workspace.update(cx, |workspace, cx| {
-                                    workspace.copy_results_as(format, cx);
-                                });
-                            },
-                        ))
-                    })
-            })
+            .submenu(
+                crate::i18n::t("status.copy_results_as"),
+                window,
+                cx,
+                move |submenu, _, _| {
+                    ClipboardFormat::ALL
+                        .into_iter()
+                        .fold(submenu, |submenu, format| {
+                            let workspace = formats.clone();
+                            submenu.item(PopupMenuItem::new(format.label()).on_click(
+                                move |_, _, cx| {
+                                    _ = workspace.update(cx, |workspace, cx| {
+                                        workspace.copy_results_as(format, cx);
+                                    });
+                                },
+                            ))
+                        })
+                },
+            )
             .separator();
         self.file_exports()
             .into_iter()

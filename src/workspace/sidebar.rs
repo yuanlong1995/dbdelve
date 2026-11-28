@@ -43,7 +43,9 @@ use crate::ui::{Status, row_icon_tinted, status_dot};
 
 /// What a pinned or foldered object the connection's filter hides says when
 /// hovered, so it is not taken for one the server dropped.
-pub(super) const HIDDEN_BY_FILTER: &str = "Hidden by this connection's filter, not missing";
+pub(super) fn hidden_by_filter() -> String {
+    crate::i18n::t("explorer.hidden_by_filter")
+}
 
 /// How far a coloured connection row's fill stops short of its slot, above and
 /// below: half of it on each of two such rows makes the gap between them.
@@ -149,7 +151,9 @@ pub(crate) struct ConnectionsSidebar {
 impl ConnectionsSidebar {
     pub(crate) fn new(window: &mut Window, cx: &mut Context<Workspace>) -> Self {
         let tree = cx.new(|cx| TreeState::new(cx));
-        let filter = cx.new(|cx| InputState::new(window, cx).placeholder("Filter loaded objects…"));
+        let filter = cx.new(|cx| {
+            InputState::new(window, cx).placeholder(crate::i18n::t("explorer.filter_placeholder"))
+        });
         cx.subscribe(&filter, |workspace, _, event: &InputEvent, cx| {
             if matches!(event, InputEvent::Change) {
                 workspace.rebuild_connections(cx);
@@ -1301,7 +1305,7 @@ impl Workspace {
                     })
                 })
                 .when(hidden, |row| {
-                    row.tooltip(|window, cx| Tooltip::new(HIDDEN_BY_FILTER).build(window, cx))
+                    row.tooltip(|window, cx| Tooltip::new(hidden_by_filter()).build(window, cx))
                 });
             if matches!(node, Some(Node::Notice)) {
                 return row;

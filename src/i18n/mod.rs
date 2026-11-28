@@ -229,4 +229,29 @@ mod tests {
         apply(LanguagePreference::System);
         assert_eq!(current(), LanguagePreference::System);
     }
+
+    #[test]
+    fn explorer_grid_and_status_keys_are_chinese() {
+        // Read the catalogs directly so parallel tests that call `apply` cannot
+        // race this check. Coverage of key presence is the point here.
+        let zh = zh_catalog();
+        let en = en_catalog();
+        for (key, chinese, english) in [
+            ("explorer.category.tables", "表", "Tables"),
+            ("explorer.files", "文件", "Files"),
+            ("explorer.pinned", "已固定", "Pinned"),
+            ("status.apply_edits", "应用编辑", "Apply edits"),
+            ("status.edit_classic", "经典", "Classic"),
+            ("status.count", "计数", "Count"),
+            ("grid.copy", "复制", "Copy"),
+            (
+                "empty.open_table_or_query",
+                "从侧栏打开表，或开始新查询。",
+                "Open a table from the sidebar, or start a new query.",
+            ),
+        ] {
+            assert_eq!(zh.get(key).map(String::as_str), Some(chinese), "{key}");
+            assert_eq!(en.get(key).map(String::as_str), Some(english), "{key}");
+        }
+    }
 }

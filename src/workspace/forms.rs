@@ -3859,7 +3859,7 @@ impl Workspace {
                         })
                         .when(hidden, |row| {
                             row.tooltip(|window, cx| {
-                                Tooltip::new(super::sidebar::HIDDEN_BY_FILTER).build(window, cx)
+                                Tooltip::new(super::sidebar::hidden_by_filter()).build(window, cx)
                             })
                         });
                     // A drag that starts while the database is not known
@@ -4152,19 +4152,21 @@ pub(super) fn explorer_menu(
             let (workspace, profile_id) = (workspace.clone(), row.profile.clone());
             let (schema, database) = (row.label.to_string(), row.database.clone());
             menu = menu.item(
-                PopupMenuItem::new("Show Diagram").on_click(move |_, window, cx| {
-                    let (schema, database) = (schema.clone(), database.clone());
-                    on_profile(&workspace, &profile_id, cx, |workspace, cx| {
-                        workspace.open_diagram(database, schema, None, window, cx);
-                    });
-                }),
+                PopupMenuItem::new(crate::i18n::t("explorer.menu.show_diagram")).on_click(
+                    move |_, window, cx| {
+                        let (schema, database) = (schema.clone(), database.clone());
+                        on_profile(&workspace, &profile_id, cx, |workspace, cx| {
+                            workspace.open_diagram(database, schema, None, window, cx);
+                        });
+                    },
+                ),
             );
         }
         if target.picks_schema() && elsewhere.is_none() {
             let (workspace, profile_id) = (workspace.clone(), row.profile.clone());
             let schema = row.label.to_string();
             menu = menu.item(
-                PopupMenuItem::new("Set as Active Schema")
+                PopupMenuItem::new(crate::i18n::t("explorer.menu.set_active_schema"))
                     .checked(
                         profile
                             .active_schema()
@@ -4192,16 +4194,16 @@ pub(super) fn explorer_menu(
         }
         let (workspace, profile_id) = (workspace.clone(), row.profile.clone());
         let (schema, database) = (row.label.to_string(), row.listed.clone());
-        return menu
-            .separator()
-            .item(
-                PopupMenuItem::new("Export Schema as SQL…").on_click(move |_, _, cx| {
+        return menu.separator().item(
+            PopupMenuItem::new(crate::i18n::t("explorer.menu.export_schema")).on_click(
+                move |_, _, cx| {
                     let (schema, database) = (schema.clone(), database.clone());
                     on_profile(&workspace, &profile_id, cx, |workspace, cx| {
                         workspace.open_schema_export(database, schema, cx);
                     });
-                }),
-            );
+                },
+            ),
+        );
     };
     let member = match elsewhere {
         None => state.member_in(&row.profile, leaf.target),
@@ -4236,13 +4238,13 @@ pub(super) fn explorer_menu(
         }
     };
     let engine = target.engine;
-    let copy = |label: &'static str, text: String| {
+    let copy = |label: String, text: String| {
         PopupMenuItem::new(label).on_click(move |_, _, cx| {
             cx.write_to_clipboard(ClipboardItem::new_string(text.clone()));
         })
     };
     let ddl_names = (schema.clone(), relation.clone());
-    let open = |label: &'static str, structure: bool| {
+    let open = |label: String, structure: bool| {
         let (workspace, profile) = (workspace.clone(), row.profile.clone());
         let (schema, relation, database) = (schema.clone(), relation.clone(), row.database.clone());
         PopupMenuItem::new(label).on_click(move |_, window, cx| {
@@ -4263,10 +4265,10 @@ pub(super) fn explorer_menu(
         row.profile.clone(),
     );
     let exports = PopupMenu::build(window, cx, move |submenu, _, _| {
-        let export = |label: &'static str, format: FileAs| {
+        let export = |label: &str, format: FileAs| {
             let (workspace, profile) = (export_workspace.clone(), export_profile.clone());
             let (database, schema, relation) = export_names.clone();
-            PopupMenuItem::new(label).on_click(move |_, _, cx| {
+            PopupMenuItem::new(label.to_string()).on_click(move |_, _, cx| {
                 let (database, schema, relation) =
                     (database.clone(), schema.clone(), relation.clone());
                 on_profile(&workspace, &profile, cx, |workspace, cx| {
@@ -4283,37 +4285,44 @@ pub(super) fn explorer_menu(
         }
     });
     let mut menu = menu
-        .item(open("Open Data", false))
-        .item(open("Open Structure", true));
+        .item(open(crate::i18n::t("explorer.menu.open_data"), false))
+        .item(open(crate::i18n::t("explorer.menu.open_structure"), true));
     if draws_diagrams && super::drawn_in_diagrams(kind) {
         let (workspace, profile) = (workspace.clone(), row.profile.clone());
         let (schema, relation, database) = (schema.clone(), relation.clone(), row.database.clone());
         menu = menu.item(
-            PopupMenuItem::new("Show in Diagram").on_click(move |_, window, cx| {
-                let (schema, relation, database) =
-                    (schema.clone(), relation.clone(), database.clone());
-                on_profile(&workspace, &profile, cx, |workspace, cx| {
-                    workspace.open_diagram(database, schema, Some(relation), window, cx);
-                });
-            }),
+            PopupMenuItem::new(crate::i18n::t("explorer.menu.show_in_diagram")).on_click(
+                move |_, window, cx| {
+                    let (schema, relation, database) =
+                        (schema.clone(), relation.clone(), database.clone());
+                    on_profile(&workspace, &profile, cx, |workspace, cx| {
+                        workspace.open_diagram(database, schema, Some(relation), window, cx);
+                    });
+                },
+            ),
         );
     }
     if target.takes_imports(kind) {
         let (workspace, profile, database) =
             (workspace.clone(), row.profile.clone(), row.database.clone());
         menu = menu.item(
-            PopupMenuItem::new("Import Rows…").on_click(move |_, window, cx| {
-                let (schema, relation) = import_names.clone();
-                let database = database.clone();
-                on_profile(&workspace, &profile, cx, |workspace, cx| {
-                    workspace.import_rows_into(database, schema, relation, window, cx);
-                });
-            }),
+            PopupMenuItem::new(crate::i18n::t("explorer.menu.import_rows")).on_click(
+                move |_, window, cx| {
+                    let (schema, relation) = import_names.clone();
+                    let database = database.clone();
+                    on_profile(&workspace, &profile, cx, |workspace, cx| {
+                        workspace.import_rows_into(database, schema, relation, window, cx);
+                    });
+                },
+            ),
         );
     }
     // An export names no database, so only the connection's own are offered.
     if elsewhere.is_none() {
-        menu = menu.item(PopupMenuItem::submenu("Export", exports));
+        menu = menu.item(PopupMenuItem::submenu(
+            crate::i18n::t("explorer.menu.export"),
+            exports,
+        ));
     }
     let menu = relation_copies(target, &schema, &relation, kind)
         .into_iter()
@@ -4432,11 +4441,13 @@ pub(super) fn shortcut_row_menu(
     if id.as_ref() == PINNED_GROUP {
         let (workspace, profile) = (workspace.clone(), profile.to_string());
         return menu.item(
-            PopupMenuItem::new("New Folder…").on_click(move |_, window, cx| {
-                on_profile(&workspace, &profile, cx, |workspace, cx| {
-                    workspace.new_folder(None, window, cx);
-                });
-            }),
+            PopupMenuItem::new(crate::i18n::t("explorer.new_folder_ellipsis")).on_click(
+                move |_, window, cx| {
+                    on_profile(&workspace, &profile, cx, |workspace, cx| {
+                        workspace.new_folder(None, window, cx);
+                    });
+                },
+            ),
         );
     }
     let query = saved_query(&id)
@@ -4495,12 +4506,20 @@ impl ListedFiles {
 }
 
 /// What revealing a file is called where it is revealed.
-#[cfg(target_os = "macos")]
-const REVEAL: &str = "Reveal in Finder";
-#[cfg(target_os = "windows")]
-const REVEAL: &str = "Reveal in File Explorer";
-#[cfg(not(any(target_os = "macos", target_os = "windows")))]
-const REVEAL: &str = "Open Containing Folder";
+fn reveal_label() -> String {
+    #[cfg(target_os = "macos")]
+    {
+        crate::i18n::t("explorer.menu.reveal_macos")
+    }
+    #[cfg(target_os = "windows")]
+    {
+        crate::i18n::t("explorer.menu.reveal_windows")
+    }
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+    {
+        crate::i18n::t("explorer.menu.reveal_other")
+    }
+}
 
 /// What a listed file's row offers, in either tree. Remove from List leaves
 /// the file where it is: deleting one is the file manager's job.
@@ -4511,8 +4530,7 @@ pub(super) fn file_row_menu(
     workspace: &gpui::WeakEntity<Workspace>,
 ) -> PopupMenu {
     let item =
-        |label: &'static str,
-         act: fn(&mut Workspace, PathBuf, &mut Window, &mut Context<Workspace>)| {
+        |label: String, act: fn(&mut Workspace, PathBuf, &mut Window, &mut Context<Workspace>)| {
             let (workspace, profile, path) =
                 (workspace.clone(), profile.to_string(), path.to_path_buf());
             PopupMenuItem::new(label).on_click(move |_, window, cx| {
@@ -4521,14 +4539,16 @@ pub(super) fn file_row_menu(
                 });
             })
         };
-    menu.item(item("Open", |workspace, path, window, cx| {
-        workspace.open_listed_file(path, window, cx)
-    }))
-    .item(item(REVEAL, |_, path, _, cx| cx.reveal_path(&path)))
+    menu.item(item(
+        crate::i18n::t("explorer.menu.open"),
+        |workspace, path, window, cx| workspace.open_listed_file(path, window, cx),
+    ))
+    .item(item(reveal_label(), |_, path, _, cx| cx.reveal_path(&path)))
     .separator()
-    .item(item("Remove from List", |workspace, path, _, cx| {
-        workspace.forget_recent_file(&path, cx)
-    }))
+    .item(item(
+        crate::i18n::t("explorer.menu.remove_from_list"),
+        |workspace, path, _, cx| workspace.forget_recent_file(&path, cx),
+    ))
 }
 
 /// What the Files group's own row offers, in either tree: the order of its
@@ -4561,8 +4581,7 @@ fn saved_query_menu(
     renames: bool,
 ) -> PopupMenu {
     let action =
-        |label: &'static str,
-         act: fn(&mut Workspace, String, &mut Window, &mut Context<Workspace>)| {
+        |label: String, act: fn(&mut Workspace, String, &mut Window, &mut Context<Workspace>)| {
             let (workspace, profile) = (workspace.clone(), profile.to_string());
             let name = name.to_string();
             PopupMenuItem::new(label).on_click(move |_, window, cx| {
@@ -4571,25 +4590,28 @@ fn saved_query_menu(
                 });
             })
         };
-    let menu = menu.item(action("Open", |workspace, name, window, cx| {
-        workspace.open_saved_query(name, window, cx)
-    }));
+    let menu = menu.item(action(
+        crate::i18n::t("explorer.menu.open"),
+        |workspace, name, window, cx| workspace.open_saved_query(name, window, cx),
+    ));
     let menu = match renames {
         true => menu.item({
             let workspace = workspace.clone();
             let name = name.to_string();
-            PopupMenuItem::new("Rename…").on_click(move |_, window, cx| {
-                _ = workspace.update(cx, |workspace, cx| {
-                    workspace.start_query_rename(name.clone(), row.clone(), window, cx)
-                });
-            })
+            PopupMenuItem::new(crate::i18n::t("explorer.menu.rename")).on_click(
+                move |_, window, cx| {
+                    _ = workspace.update(cx, |workspace, cx| {
+                        workspace.start_query_rename(name.clone(), row.clone(), window, cx)
+                    });
+                },
+            )
         }),
         false => menu,
     };
-    menu.separator()
-        .item(action("Delete…", |workspace, name, _, cx| {
-            workspace.ask_delete_saved_query(name, cx)
-        }))
+    menu.separator().item(action(
+        crate::i18n::t("explorer.menu.delete"),
+        |workspace, name, _, cx| workspace.ask_delete_saved_query(name, cx),
+    ))
 }
 
 /// What a folder's row offers.
@@ -4606,11 +4628,13 @@ fn folder_menu(
         true => {
             let (workspace, name) = (workspace.clone(), name.to_string());
             menu.item(
-                PopupMenuItem::new("Rename…").on_click(move |_, window, cx| {
-                    _ = workspace.update(cx, |workspace, cx| {
-                        workspace.start_rename(name.clone(), true, row.clone(), window, cx)
-                    });
-                }),
+                PopupMenuItem::new(crate::i18n::t("explorer.menu.rename")).on_click(
+                    move |_, window, cx| {
+                        _ = workspace.update(cx, |workspace, cx| {
+                            workspace.start_rename(name.clone(), true, row.clone(), window, cx)
+                        });
+                    },
+                ),
             )
         }
         false => menu,
@@ -4623,12 +4647,14 @@ fn folder_menu(
         workspace,
     ))
     .separator()
-    .item(PopupMenuItem::new("Delete…").on_click(move |_, _, cx| {
-        let (workspace, profile) = &delete;
-        on_profile(workspace, profile, cx, |workspace, cx| {
-            workspace.ask_delete_folder(folder.clone(), cx)
-        });
-    }))
+    .item(
+        PopupMenuItem::new(crate::i18n::t("explorer.menu.delete")).on_click(move |_, _, cx| {
+            let (workspace, profile) = &delete;
+            on_profile(workspace, profile, cx, |workspace, cx| {
+                workspace.ask_delete_folder(folder.clone(), cx)
+            });
+        }),
+    )
 }
 
 /// What every object's and saved query's row offers for folders and pins,
@@ -4681,18 +4707,23 @@ fn shortcut_menu(
             false => submenu.separator(),
         };
         submenu.item(
-            PopupMenuItem::new("New Folder…").on_click(move |_, window, cx| {
-                _ = submenu_workspace.update(cx, |workspace, cx| {
-                    workspace.make_front(&submenu_profile, cx);
-                    workspace.new_folder(Some(submenu_member.clone()), window, cx)
-                });
-            }),
+            PopupMenuItem::new(crate::i18n::t("explorer.new_folder_ellipsis")).on_click(
+                move |_, window, cx| {
+                    _ = submenu_workspace.update(cx, |workspace, cx| {
+                        workspace.make_front(&submenu_profile, cx);
+                        workspace.new_folder(Some(submenu_member.clone()), window, cx)
+                    });
+                },
+            ),
         )
     });
     let pin = Pin::Member(member.clone());
     let menu = menu
         .separator()
-        .item(PopupMenuItem::submenu("Add to Folder", submenu))
+        .item(PopupMenuItem::submenu(
+            crate::i18n::t("explorer.menu.add_to_folder"),
+            submenu,
+        ))
         .item(pin_item(shortcuts.pinned(&pin), pin, profile, workspace));
     match held_in {
         Some(folder) => menu.item(remove_item(folder, member, profile, workspace)),
@@ -4704,8 +4735,10 @@ fn shortcut_menu(
 /// a shortcut made without it would open the same name in any database.
 fn unknown_database_items(menu: PopupMenu) -> PopupMenu {
     menu.separator()
-        .item(PopupMenuItem::new("Add to Folder").disabled(true))
-        .item(PopupMenuItem::new("Pin").disabled(true))
+        .item(
+            PopupMenuItem::new(crate::i18n::t("explorer.menu.add_to_folder")).disabled(true),
+        )
+        .item(PopupMenuItem::new(crate::i18n::t("explorer.menu.pin")).disabled(true))
         .label("The database is not known yet.")
 }
 
@@ -4798,7 +4831,12 @@ fn pin_item(
     workspace: &gpui::WeakEntity<Workspace>,
 ) -> PopupMenuItem {
     let (workspace, profile) = (workspace.clone(), profile.to_string());
-    PopupMenuItem::new(if pinned { "Unpin" } else { "Pin" }).on_click(move |_, _, cx| {
+    PopupMenuItem::new(if pinned {
+        crate::i18n::t("explorer.menu.unpin")
+    } else {
+        crate::i18n::t("explorer.menu.pin")
+    })
+    .on_click(move |_, _, cx| {
         on_profile(&workspace, &profile, cx, |workspace, cx| {
             workspace.toggle_pin(pin.clone(), cx)
         });

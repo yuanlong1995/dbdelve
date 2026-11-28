@@ -4162,7 +4162,7 @@ fn command_items(workspace: &Workspace, profile: &Profile, cx: &App) -> Vec<Item
                         Some(text) => Command::CopyText(text),
                         None => Command::CopyDdl,
                     };
-                    command(label, icon::COPY, copies, TAB).detail(tab.name.clone())
+                    command(&label, icon::COPY, copies, TAB).detail(tab.name.clone())
                 }),
             );
         }
@@ -4198,7 +4198,7 @@ fn command_items(workspace: &Workspace, profile: &Profile, cx: &App) -> Vec<Item
                         SelectionAction::Refresh => icon::REFRESH,
                     };
                     command(
-                        action.label(),
+                        &action.label(),
                         icon,
                         Command::SelectionAction(action),
                         SIDEBAR,
@@ -4235,7 +4235,7 @@ fn command_items(workspace: &Workspace, profile: &Profile, cx: &App) -> Vec<Item
                         NodeAction::FilterTables => icon::TABLE,
                     };
                     command(
-                        action.label(),
+                        &action.label(),
                         icon,
                         Command::NodeAction(node.clone(), action),
                         SIDEBAR,
@@ -4566,13 +4566,13 @@ fn command_items(workspace: &Workspace, profile: &Profile, cx: &App) -> Vec<Item
     // pair of buttons is conditional too.
     if workspace.has_pending_edits(cx) {
         items.push(command(
-            crate::views::apply_label(edit_mode),
+            &crate::views::apply_label(edit_mode),
             icon::SAVE,
             Command::ApplyEdits,
             EDITS,
         ));
         items.push(command(
-            "Discard edits",
+            &crate::i18n::t("status.discard"),
             icon::DELETE,
             Command::DiscardEdits,
             EDITS,
