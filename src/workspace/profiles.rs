@@ -290,6 +290,8 @@ impl Workspace {
                 .then(|| self.settings.files_order.slug().into()),
             custom_keybindings: Some(self.settings.custom_keybindings.clone()),
             theme_opacity: Some(self.settings.theme_opacity.clone()),
+            language: (self.settings.language != crate::i18n::LanguagePreference::default())
+                .then(|| self.settings.language.slug().into()),
         };
         store::save_profiles(&store::ProfileList {
             profiles,

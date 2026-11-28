@@ -712,7 +712,7 @@ fn render_plan(
                         )
                         .with_animation(
                             "copied-plan",
-                            Animation::new(std::time::Duration::from_millis(150)),
+                            Animation::new(crate::theme::motion::DURATION_FAST),
                             |tick, delta| tick.opacity(delta),
                         )
                         .into_any_element(),
@@ -2404,7 +2404,7 @@ fn render_row_inspector(
                                     )
                                     .with_animation(
                                         ("copied-row-field", col_ix),
-                                        Animation::new(std::time::Duration::from_millis(150)),
+                                        Animation::new(crate::theme::motion::DURATION_FAST),
                                         |tick, delta| tick.opacity(delta),
                                     )
                                     .into_any_element();

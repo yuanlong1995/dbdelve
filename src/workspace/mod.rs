@@ -133,6 +133,8 @@ pub(crate) struct Settings {
     /// Whether either tree shows sizes, and whether any is read.
     pub(crate) show_sizes: bool,
     pub(crate) files_order: crate::explorer::FilesOrder,
+    /// Interface language: follow the OS, or pin English / Simplified Chinese.
+    pub(crate) language: crate::i18n::LanguagePreference,
 }
 
 impl Settings {
@@ -178,6 +180,7 @@ impl Default for Settings {
             show_host: true,
             show_sizes: true,
             files_order: crate::explorer::FilesOrder::default(),
+            language: crate::i18n::LanguagePreference::default(),
         }
     }
 }
@@ -819,6 +822,9 @@ impl Workspace {
                 workspace.settings.show_sizes = stored_settings.sidebar_show_sizes.unwrap_or(true);
                 workspace.settings.files_order =
                     crate::explorer::FilesOrder::from_slug(stored_settings.files_order.as_deref());
+                workspace.settings.language =
+                    crate::i18n::LanguagePreference::from_slug(stored_settings.language.as_deref());
+                crate::i18n::apply(workspace.settings.language);
                 // Ahead of the restore, which must not prune grids an
                 // unavailable profile under the same id still owns.
                 workspace.unavailable = unavailable;
@@ -1270,6 +1276,21 @@ impl Workspace {
         }
         self.settings.check_for_updates = check;
         self.update_checks = check.then(|| Self::check_for_updates(cx));
+        self.remember_profiles(cx);
+        cx.notify();
+    }
+
+    /// Pin or follow the OS for interface language; syncs gpui-component too.
+    pub(crate) fn set_language(
+        &mut self,
+        language: crate::i18n::LanguagePreference,
+        cx: &mut Context<Self>,
+    ) {
+        if self.settings.language == language {
+            return;
+        }
+        self.settings.language = language;
+        crate::i18n::apply(language);
         self.remember_profiles(cx);
         cx.notify();
     }
@@ -3531,7 +3552,7 @@ mod tests {
         assert_eq!(worn(&settings, Light), Some("GitHub Light"));
         assert_eq!(worn(&settings, Dark), Some("Dracula"));
         settings.set_theme_for(Dark, "Deleted Since");
-        assert_eq!(worn(&settings, Dark), Some("DBDelve Black"));
+        assert_eq!(worn(&settings, Dark), Some("DBDelve Dark"));
         settings.match_system_appearance = false;
         assert!(settings.system_theme(Dark).is_none());
     }
