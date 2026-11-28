@@ -91,11 +91,11 @@ pub(crate) enum Row {
 impl Row {
     fn label(self) -> String {
         match self {
-            Row::NewProject => "New project".into(),
-            Row::FromStable => "Import from DBDelve".into(),
+            Row::NewProject => crate::i18n::t("welcome.row.new_project"),
+            Row::FromStable => crate::i18n::t("welcome.row.from_stable"),
             Row::Import(source) => format!("Import from {}", source.label()),
-            Row::Theme => "Theme".into(),
-            Row::Settings => "Settings".into(),
+            Row::Theme => crate::i18n::t("welcome.row.theme"),
+            Row::Settings => crate::i18n::t("welcome.row.settings"),
         }
     }
 
@@ -170,7 +170,9 @@ pub(crate) enum Part {
     Form,
 }
 
-const FIELD_LOGO_MS: u64 = 160;
+/// Field logo fade; shared fast band, a hair longer so the engine mark lands
+/// after the card has started rising.
+const FIELD_LOGO_MS: u64 = theme::motion::DURATION_FAST.as_millis() as u64 + 10;
 const RISE_MS: f32 = 340.;
 const RISE_PX: f32 = 8.;
 const SETTLE_MS: f32 = 260.;
@@ -367,7 +369,10 @@ impl Workspace {
                     .mb(px(layout::WELCOME_TITLE_GAP))
                     .flex()
                     .justify_center()
-                    .child(posed(heading().relative(), at(Part::Title)).child("Connect a database"))
+                    .child(
+                        posed(heading().relative(), at(Part::Title))
+                            .child(crate::i18n::t("welcome.title")),
+                    )
                     .when(intro, |place| {
                         place.child(
                             posed(
@@ -379,7 +384,7 @@ impl Workspace {
                                     .justify_center(),
                                 at(Part::Greeting),
                             )
-                            .child("Welcome to DBDelve"),
+                            .child(crate::i18n::t("welcome.greeting")),
                         )
                     }),
             )

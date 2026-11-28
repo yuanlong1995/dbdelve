@@ -264,8 +264,11 @@ The redraw hazard, the one that costs CPU, is in `AGENTS.md`, "GPUI hazards". Th
 
 ## Animation
 
-There is no motion system of DBDelve's own: no transitions, no shared easing
-curves, and hover states are instant. These things move:
+App-layer durations live in `src/theme/motion.rs` (`DURATION_FAST` 150ms,
+`DURATION_NORMAL` 180ms, `DURATION_SLOW` 220ms, `DURATION_EMPHASIS` 280ms).
+Welcome field logos, form tunnel reveals and copy-feedback fades read those
+constants; longer welcome entrance choreography stays local to
+`workspace/welcome.rs`. Hover states are still instant. These things move:
 
 - **The query-in-flight `Spinner`** (gpui-component's, built in `views.rs`),
   shown while a query runs beside a live **Cancel** button. It is

@@ -54,12 +54,12 @@ pub(crate) enum SettingsTab {
 impl SettingsTab {
     const ALL: [Self; 4] = [Self::General, Self::Appearance, Self::Fonts, Self::Keyboard];
 
-    fn name(self) -> &'static str {
+    fn name(self) -> String {
         match self {
-            Self::General => "General",
-            Self::Appearance => "Appearance",
-            Self::Fonts => "Fonts",
-            Self::Keyboard => "Keyboard",
+            Self::General => crate::i18n::t("settings.tab.general"),
+            Self::Appearance => crate::i18n::t("settings.tab.appearance"),
+            Self::Fonts => crate::i18n::t("settings.tab.fonts"),
+            Self::Keyboard => crate::i18n::t("settings.tab.keyboard"),
         }
     }
 
@@ -72,30 +72,21 @@ impl SettingsTab {
         }
     }
 
-    fn title(self) -> &'static str {
+    fn title(self) -> String {
         match self {
-            Self::General => "Results, sorting and updates",
-            Self::Appearance => "Theme, glass and titlebar",
-            Self::Fonts => "Faces and sizes",
-            Self::Keyboard => "Shortcuts",
+            Self::General => crate::i18n::t("settings.tab.general.title"),
+            Self::Appearance => crate::i18n::t("settings.tab.appearance.title"),
+            Self::Fonts => crate::i18n::t("settings.tab.fonts.title"),
+            Self::Keyboard => crate::i18n::t("settings.tab.keyboard.title"),
         }
     }
 
-    fn description(self) -> &'static str {
+    fn description(self) -> String {
         match self {
-            Self::General => {
-                "How much a query brings back, how a header click sorts, \
-                 whether DBDelve looks for a new release, and how much it logs."
-            }
-            Self::Appearance => {
-                "What DBDelve looks like, and how much of the desktop shows \
-                 through it."
-            }
-            Self::Fonts => "The chrome, the editor and the grid each have their own face and size.",
-            Self::Keyboard => {
-                "Every action you can bind. A change takes effect the next \
-                 time DBDelve starts."
-            }
+            Self::General => crate::i18n::t("settings.tab.general.description"),
+            Self::Appearance => crate::i18n::t("settings.tab.appearance.description"),
+            Self::Fonts => crate::i18n::t("settings.tab.fonts.description"),
+            Self::Keyboard => crate::i18n::t("settings.tab.keyboard.description"),
         }
     }
 
@@ -109,6 +100,7 @@ impl SettingsTab {
 /// One setting, by what it sets.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum SettingId {
+    Language,
     RowLimit,
     DefaultSorting,
     DefaultEditMode,
@@ -164,6 +156,17 @@ fn setting_rows() -> Vec<SettingRow> {
         keywords,
     };
     let mut rows = vec![
+        row(
+            SettingId::Language,
+            SettingsTab::General,
+            "Language",
+            "Language",
+            "Interface language. System follows the OS; English and Simplified \
+             Chinese stay fixed.",
+            &[
+                "language", "locale", "i18n", "chinese", "english", "中文", "语言", "简体",
+            ],
+        ),
         row(
             SettingId::RowLimit,
             SettingsTab::General,
@@ -486,10 +489,11 @@ pub(crate) fn filter_settings(
     let mut fuzzy = Fuzzy::new();
     let mut found = Vec::new();
     for row in setting_rows() {
-        let mut fields: Vec<String> = [row.title, row.group, row.tab.name()]
+        let mut fields: Vec<String> = [row.title, row.group]
             .into_iter()
-            .chain(row.keywords.iter().copied())
             .map(str::to_string)
+            .chain(std::iter::once(row.tab.name()))
+            .chain(row.keywords.iter().copied().map(str::to_string))
             .collect();
         if let SettingId::Keybinding(id) = row.id
             && let Some(spec) = keybinding(id)
@@ -696,7 +700,7 @@ fn render_header(workspace: &Workspace, t: Theme, cx: &mut Context<Workspace>) -
                 .flex_1()
                 .text_size(px(layout::chrome(layout::TEXT_LG)))
                 .font_weight(FontWeight::MEDIUM)
-                .child("Settings"),
+                .child(crate::i18n::t("settings.title")),
         )
         .child(
             icon_button(
@@ -775,7 +779,7 @@ fn render_no_match(t: Theme) -> impl IntoElement {
         .flex_col()
         .items_center()
         .gap(px(layout::SPACE_XS))
-        .child("No settings match")
+        .child(crate::i18n::t("settings.no_match"))
         .child(
             div()
                 .text_size(px(layout::chrome(layout::TEXT_SM)))
@@ -865,7 +869,15 @@ fn render_row(
     let glass_only = row.id == SettingId::Opacity && !t.is_glass;
     let nothing_to_import =
         row.id == SettingId::ImportFromStable && workspace.stable_connections == 0;
-    let description = row.description.map(|description| {
+    let (title_text, description_text) = if row.id == SettingId::Language {
+        (
+            crate::i18n::t("settings.language.title"),
+            Some(crate::i18n::t("settings.language.description")),
+        )
+    } else {
+        (row.title.to_string(), row.description.map(str::to_string))
+    };
+    let description = description_text.map(|description| {
         if glass_only {
             SharedString::from(format!("{description} Glass themes only."))
         } else if nothing_to_import {
@@ -876,7 +888,13 @@ fn render_row(
             SharedString::from(description)
         }
     });
-    let title = highlighted(row.title, matched, t);
+    // Language title is translated; search still matches the English row title
+    // and Chinese keywords, so skip English-index highlights on the zh label.
+    let title = if row.id == SettingId::Language {
+        div().child(title_text).into_any_element()
+    } else {
+        highlighted(row.title, matched, t).into_any_element()
+    };
     let control = render_control(workspace, row.id, t, cx);
     if matches!(row.id, SettingId::Font(_)) {
         stacked_option_row(title, description, control, t).into_any_element()
@@ -893,6 +911,30 @@ fn render_control(
 ) -> AnyElement {
     let settings = &workspace.settings;
     match id {
+        SettingId::Language => {
+            let language = settings.language;
+            segmented(t)
+                .children(
+                    crate::i18n::LanguagePreference::ALL
+                        .into_iter()
+                        .enumerate()
+                        .map(|(index, choice)| {
+                            segmented_choice(
+                                ("language", index),
+                                choice.choice_label(),
+                                choice == language,
+                                true,
+                                t,
+                            )
+                            .on_click(cx.listener(
+                                move |workspace, _: &ClickEvent, _, cx| {
+                                    workspace.set_language(choice, cx);
+                                },
+                            ))
+                        }),
+                )
+                .into_any_element()
+        }
         SettingId::RowLimit => row_limit_menu(
             LimitTarget::Default,
             settings.row_limit,
@@ -1487,7 +1529,15 @@ mod tests {
 
     #[test]
     fn the_eyebrow_numbers_the_category() {
+        crate::i18n::apply(crate::i18n::LanguagePreference::English);
         assert_eq!(SettingsTab::General.eyebrow(), "01 · GENERAL");
         assert_eq!(SettingsTab::Keyboard.eyebrow(), "04 · KEYBOARD");
+    }
+
+    #[test]
+    fn language_is_searchable_in_english_and_chinese() {
+        assert!(found("language").contains(&SettingId::Language));
+        assert!(found("语言").contains(&SettingId::Language));
+        assert!(found("locale").contains(&SettingId::Language));
     }
 }

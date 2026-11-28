@@ -843,6 +843,9 @@ pub struct StoredSettings {
     /// below the scalars.
     #[serde(default)]
     pub theme_opacity: Option<HashMap<String, f32>>,
+    /// Interface language: `system`, `en` or `zh-Hans`. Absent reads as system.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub language: Option<String>,
 }
 
 impl StoredSettings {
@@ -5323,6 +5326,7 @@ open_objects = []
                     "cmd-shift-s".to_string(),
                 )])),
                 theme_opacity: Some(HashMap::from([("Dark".to_string(), 0.6)])),
+                language: Some("zh-Hans".into()),
             }),
             projects: vec![
                 StoredProject {

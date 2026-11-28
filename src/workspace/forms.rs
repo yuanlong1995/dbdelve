@@ -5076,20 +5076,18 @@ fn port_field(input: &Entity<InputState>, t: Theme) -> gpui::Div {
         .child(div().flex_1().min_w_0().child(bare(input)))
 }
 
-const TUNNEL_REVEAL_MS: u64 = 220;
-const TUNNEL_REVEAL_PX: f32 = 4.;
-
 /// The tunnel rows, settling in once as the tunnel is switched on. Keyed by the
 /// row, so it plays each time they mount and never again while they stay.
 fn revealed(row: gpui::Div, section: &'static str, index: usize, animate: bool) -> AnyElement {
     if !animate {
         return row.into_any_element();
     }
+    let offset = theme::motion::REVEAL_OFFSET_PX;
     row.relative()
         .with_animation(
             (section, index),
-            Animation::new(Duration::from_millis(TUNNEL_REVEAL_MS)).with_easing(ease_out_quint()),
-            |row, delta| row.opacity(delta).top(px(-TUNNEL_REVEAL_PX * (1. - delta))),
+            Animation::new(theme::motion::DURATION_SLOW).with_easing(ease_out_quint()),
+            move |row, delta| row.opacity(delta).top(px(-offset * (1. - delta))),
         )
         .into_any_element()
 }

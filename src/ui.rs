@@ -1012,7 +1012,7 @@ pub(crate) fn segmented(t: Theme) -> Div {
 /// own ink, which the button's disabled style would never reach.
 pub(crate) fn segmented_choice(
     id: impl Into<gpui::ElementId>,
-    label: &'static str,
+    label: impl Into<SharedString>,
     selected: bool,
     enabled: bool,
     t: Theme,
@@ -1043,7 +1043,7 @@ pub(crate) fn segmented_choice(
                 .when(!enabled, |segment| {
                     segment.text_color(t.text_faint).opacity(DISABLED_OPACITY)
                 })
-                .child(label),
+                .child(label.into()),
         )
 }
 

@@ -20,6 +20,7 @@
 //! The window is vibrant, so every plane is also a glass: see [`Theme::frost`].
 
 pub mod color;
+pub mod motion;
 pub mod user;
 mod vscode;
 mod zed;
@@ -59,12 +60,14 @@ pub mod layout {
     /// dbdelve is an illustration, so a second size would only be decoration.
     pub const ICON_SIZE: f32 = 14.0;
 
-    pub const RADIUS_CONTROL: f32 = 6.0;
-    pub const RADIUS_PANEL: f32 = 10.0;
+    // Radii sit a touch softer than a hard tool palette — closer to macOS
+    // continuous corners — without bloating dense chrome into soft cards.
+    pub const RADIUS_CONTROL: f32 = 7.0;
+    pub const RADIUS_PANEL: f32 = 11.0;
     pub const RADIUS_LARGE: f32 = 16.0;
     /// The floating cards that hold a surface of their own: the palette and
     /// the settings panel.
-    pub const RADIUS_CARD: f32 = 14.0;
+    pub const RADIUS_CARD: f32 = 16.0;
     pub const RADIUS_KEYCAP: f32 = 5.0;
     /// The wells rows sit in: a settings group's, and each section of the
     /// connection form's.
@@ -854,11 +857,12 @@ impl Theme {
     /// first run starts on the first or on DBDelve Light, by the system's
     /// appearance (`starting_theme`), and both are opaque: a blurred window
     /// reads as noise among a desktop full of others, so glass is something to
-    /// pick, not a start.
+    /// pick, not a start. Dark (elevated greys) leads Black so the default
+    /// reads as a surface stack rather than a void.
     pub(crate) fn built_in() -> [Self; 29] {
         [
-            Self::black(),
             Self::dark(),
+            Self::black(),
             Self::glass(),
             Self::gruvbox_dark(),
             Self::gruvbox_dark().glassed("Gruvbox Dark Glass"),
@@ -2128,11 +2132,13 @@ const RENAMED_THEMES: [(&str, &str); 4] = [
 ];
 
 /// Where someone who has never picked a theme starts: the opaque DBDelve theme
-/// on the system's side. Only a start; once one is saved the system's
-/// appearance no longer matters, unless the theme is set to match it.
+/// on the system's side. Dark uses the elevated grey stack rather than Black:
+/// near-black is kept as a pick for people who want a void, not the first
+/// impression. Only a start; once one is saved the system's appearance no
+/// longer matters, unless the theme is set to match it.
 pub(crate) fn starting_theme(system: Appearance) -> Theme {
     match system {
-        Appearance::Dark => Theme::black(),
+        Appearance::Dark => Theme::dark(),
         Appearance::Light => Theme::light(),
     }
 }
@@ -3177,7 +3183,7 @@ mod tests {
 
     #[test]
     fn every_dark_theme_is_listed_before_every_light_one() {
-        assert_eq!(Theme::default().name, "DBDelve Black");
+        assert_eq!(Theme::default().name, "DBDelve Dark");
         assert!(!Theme::default().is_glass);
         let first_light = Theme::all()
             .iter()
@@ -3214,7 +3220,7 @@ mod tests {
             restored_theme(None, Appearance::Light).name,
             "DBDelve Light"
         );
-        assert_eq!(restored_theme(None, Appearance::Dark).name, "DBDelve Black");
+        assert_eq!(restored_theme(None, Appearance::Dark).name, "DBDelve Dark");
         for system in [Appearance::Light, Appearance::Dark] {
             assert!(!restored_theme(None, system).is_glass);
             assert_eq!(
@@ -3225,6 +3231,10 @@ mod tests {
             assert_eq!(
                 restored_theme(Some("DBDelve Black"), system).name,
                 "DBDelve Black"
+            );
+            assert_eq!(
+                restored_theme(Some("DBDelve Dark"), system).name,
+                "DBDelve Dark"
             );
         }
         assert_eq!(

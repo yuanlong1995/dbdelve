@@ -37,6 +37,7 @@ mod tab_drag;
 mod views;
 mod workspace;
 
+mod i18n;
 mod icons;
 mod keybindings;
 mod logging;
@@ -259,8 +260,15 @@ fn main() {
             // here, rather than reused from `Workspace::new`'s own read of the
             // same file: nothing here can wait for a window and an entity to
             // exist first.
-            let overrides = store::peek_profiles(&plugins)
-                .and_then(|list| list.settings)
+            let peeked = store::peek_profiles(&plugins).and_then(|list| list.settings);
+            // Locale before the first frame so welcome / settings open in the
+            // stored language; Workspace::new applies it again after restore.
+            i18n::apply(i18n::LanguagePreference::from_slug(
+                peeked
+                    .as_ref()
+                    .and_then(|settings| settings.language.as_deref()),
+            ));
+            let overrides = peeked
                 .and_then(|settings| settings.custom_keybindings)
                 .unwrap_or_default();
             cx.bind_keys(keybindings::build_bindings(&overrides));
