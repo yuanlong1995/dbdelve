@@ -370,18 +370,18 @@ pub(crate) fn app_menus(imports_rows: bool) -> Vec<Menu> {
             name: name.into(),
             disabled: false,
             items: vec![
-                MenuItem::action("Settings…", OpenSettings),
+                MenuItem::action(i18n::t("menu.app.settings"), OpenSettings),
                 MenuItem::separator(),
-                MenuItem::action(format!("Quit {name}"), Quit),
+                MenuItem::action(i18n::t_replace("menu.app.quit", &[("{name}", name)]), Quit),
             ],
         },
         Menu {
-            name: "File".into(),
+            name: i18n::t("menu.file").into(),
             disabled: false,
             items: [
-                MenuItem::action("New Query", NewQuery),
-                MenuItem::action("New Connection", NewConnection),
-                MenuItem::action("New Project", NewProject),
+                MenuItem::action(i18n::t("menu.file.new_query"), NewQuery),
+                MenuItem::action(i18n::t("menu.file.new_connection"), NewConnection),
+                MenuItem::action(i18n::t("menu.file.new_project"), NewProject),
             ]
             .into_iter()
             .chain({
@@ -390,7 +390,10 @@ pub(crate) fn app_menus(imports_rows: bool) -> Vec<Menu> {
                     .filter(|source| source.found())
                     .map(|source| {
                         MenuItem::action(
-                            format!("Import from {}…", source.label()),
+                            i18n::t_replace(
+                                "menu.file.import_from",
+                                &[("{source}", source.label())],
+                            ),
                             ImportConnections { source },
                         )
                     })
@@ -401,64 +404,67 @@ pub(crate) fn app_menus(imports_rows: bool) -> Vec<Menu> {
             .chain(
                 [
                     MenuItem::separator(),
-                    MenuItem::action("Import Rows…", ImportRows),
-                    MenuItem::action("Import Rows from Clipboard…", MenuImportRowsFromClipboard),
+                    MenuItem::action(i18n::t("menu.file.import_rows"), ImportRows),
+                    MenuItem::action(
+                        i18n::t("menu.file.import_rows_clipboard"),
+                        MenuImportRowsFromClipboard,
+                    ),
                 ]
                 .into_iter()
                 .filter(|_| imports_rows),
             )
             .chain([
                 MenuItem::separator(),
-                MenuItem::action("Open SQL File…", OpenSqlFiles),
-                MenuItem::action("Save", SaveQuery),
-                MenuItem::action("Save As…", SaveQueryAs),
+                MenuItem::action(i18n::t("menu.file.open_sql"), OpenSqlFiles),
+                MenuItem::action(i18n::t("menu.file.save"), SaveQuery),
+                MenuItem::action(i18n::t("menu.file.save_as"), SaveQueryAs),
                 MenuItem::separator(),
-                MenuItem::action("Close Tab", CloseTab),
-                MenuItem::action("Close All Tabs", CloseAllTabs),
+                MenuItem::action(i18n::t("menu.file.close_tab"), CloseTab),
+                MenuItem::action(i18n::t("menu.file.close_all_tabs"), CloseAllTabs),
                 MenuItem::separator(),
-                MenuItem::action("Disconnect", Disconnect),
+                MenuItem::action(i18n::t("menu.file.disconnect"), Disconnect),
             ])
             .collect(),
         },
         Menu {
-            name: "Query".into(),
+            name: i18n::t("menu.query").into(),
             disabled: false,
             items: vec![
-                MenuItem::action("Run", RunQuery),
-                MenuItem::action("Cancel", CancelQuery),
+                MenuItem::action(i18n::t("menu.query.run"), RunQuery),
+                MenuItem::action(i18n::t("menu.query.cancel"), CancelQuery),
             ],
         },
         Menu {
-            name: "View".into(),
+            name: i18n::t("menu.view").into(),
             disabled: false,
             items: vec![
-                MenuItem::action("Toggle Sidebar", ToggleSidebar),
-                MenuItem::action("Toggle Results", ToggleResults),
-                MenuItem::action("Toggle Row Panel", ToggleRowPanel),
-                MenuItem::action("Toggle Row Panel Edit Mode", ToggleRowEdit),
-                MenuItem::action("Toggle Data / Structure", ToggleStructure),
+                MenuItem::action(i18n::t("menu.view.toggle_sidebar"), ToggleSidebar),
+                MenuItem::action(i18n::t("menu.view.toggle_results"), ToggleResults),
+                MenuItem::action(i18n::t("menu.view.toggle_row_panel"), ToggleRowPanel),
+                MenuItem::action(i18n::t("menu.view.toggle_row_edit"), ToggleRowEdit),
+                MenuItem::action(i18n::t("menu.view.toggle_structure"), ToggleStructure),
                 MenuItem::separator(),
-                MenuItem::action("Zoom In", ZoomEditorIn),
-                MenuItem::action("Zoom Out", ZoomEditorOut),
-                MenuItem::action("Reset Zoom", ResetEditorZoom),
+                MenuItem::action(i18n::t("menu.view.zoom_in"), ZoomEditorIn),
+                MenuItem::action(i18n::t("menu.view.zoom_out"), ZoomEditorOut),
+                MenuItem::action(i18n::t("menu.view.reset_zoom"), ResetEditorZoom),
                 MenuItem::separator(),
-                MenuItem::action("Select Database…", SelectDatabase),
-                MenuItem::action("Select Theme…", SelectTheme),
+                MenuItem::action(i18n::t("menu.view.select_database"), SelectDatabase),
+                MenuItem::action(i18n::t("menu.view.select_theme"), SelectTheme),
             ],
         },
     ]
     .into_iter()
     .chain(cfg!(target_os = "macos").then(|| Menu {
-        name: "Window".into(),
+        name: i18n::t("menu.window").into(),
         disabled: false,
-        items: vec![MenuItem::action("Minimize", Minimize)],
+        items: vec![MenuItem::action(i18n::t("menu.window.minimize"), Minimize)],
     }))
     .chain([Menu {
-        name: "Help".into(),
+        name: i18n::t("menu.help").into(),
         disabled: false,
         items: vec![
-            MenuItem::action("Copy Diagnostics", CopyDiagnostics),
-            MenuItem::action("Open Logs Folder", OpenLogsFolder),
+            MenuItem::action(i18n::t("menu.help.copy_diagnostics"), CopyDiagnostics),
+            MenuItem::action(i18n::t("menu.help.open_logs"), OpenLogsFolder),
         ],
     }])
     .collect()

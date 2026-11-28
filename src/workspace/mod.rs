@@ -2530,8 +2530,8 @@ impl Render for Workspace {
         // On a line of its own above the bar, free to wrap, so no width cuts it
         // and the bar keeps its room for what a keystroke will do.
         let notice_line = notice.map(|notice| {
-            div()
-                .id("status-notice")
+            // `debug_selector` rather than `.id`: fade_in needs a plain Div.
+            let row = div()
                 .debug_selector(|| "status-notice".into())
                 .flex_shrink_0()
                 .min_w_0()
@@ -2542,7 +2542,9 @@ impl Render for Workspace {
                 .py(px(layout::SPACE_XS))
                 .bg(t.data_glass())
                 .text_color(t.text_muted)
-                .child(one_line(&notice))
+                .child(one_line(&notice));
+            // Keyed by the text so a replacement notice fades in again.
+            theme::motion::fade_in(row, notice.clone(), !cx.reduce_motion())
         });
 
         let status_bar = bar_has_content.then(|| {
@@ -2847,6 +2849,30 @@ impl Render for Workspace {
         let main_pane = if self.sidebar_hidden {
             content.into_any_element()
         } else {
+            let sidebar = div()
+                .size_full()
+                .flex()
+                .flex_col()
+                .child(div().flex_1().min_h_0().child(match self.view_mode() {
+                    ViewMode::Complex => self.render_connections(cx).into_any_element(),
+                    ViewMode::Simple => self.render_explorer(profile, cx).into_any_element(),
+                }))
+                .child(
+                    div()
+                        .h(px(layout::chrome(layout::STATUS_HEIGHT)))
+                        .flex_shrink_0()
+                        .flex()
+                        .items_center()
+                        .px(px(layout::SPACE_MD))
+                        .border_t_1()
+                        .border_color(t.border)
+                        .text_size(px(layout::chrome(layout::TEXT_SM)))
+                        .overflow_hidden()
+                        .children(sidebar_status),
+                );
+            // Show fades in; hide is a cut (exit animation would need a
+            // closing lifecycle the strip does not keep).
+            let sidebar = theme::motion::settle_in(sidebar, "sidebar-show", !cx.reduce_motion());
             h_resizable("workspace-shell-split")
                 .with_state(&self.shell_split)
                 .child(
@@ -2854,33 +2880,7 @@ impl Render for Workspace {
                         .size(px(layout::SIDEBAR_DEFAULT_WIDTH))
                         .flex_none()
                         .size_range(px(layout::SIDEBAR_MIN_WIDTH)..px(layout::SIDEBAR_MAX_WIDTH))
-                        .child(
-                            div()
-                                .size_full()
-                                .flex()
-                                .flex_col()
-                                .child(div().flex_1().min_h_0().child(match self.view_mode() {
-                                    ViewMode::Complex => {
-                                        self.render_connections(cx).into_any_element()
-                                    }
-                                    ViewMode::Simple => {
-                                        self.render_explorer(profile, cx).into_any_element()
-                                    }
-                                }))
-                                .child(
-                                    div()
-                                        .h(px(layout::chrome(layout::STATUS_HEIGHT)))
-                                        .flex_shrink_0()
-                                        .flex()
-                                        .items_center()
-                                        .px(px(layout::SPACE_MD))
-                                        .border_t_1()
-                                        .border_color(t.border)
-                                        .text_size(px(layout::chrome(layout::TEXT_SM)))
-                                        .overflow_hidden()
-                                        .children(sidebar_status),
-                                ),
-                        ),
+                        .child(sidebar),
                 )
                 .child(resizable_panel().child(content))
                 .into_any_element()

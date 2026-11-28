@@ -669,7 +669,17 @@ impl Workspace {
         if let Some(owner) =
             keybindings::conflict(&chord, context, id, &self.settings.custom_keybindings)
         {
-            self.note(format!("\"{chord}\" is already bound to {owner}."), cx);
+            let owner = keybindings::available_registry()
+                .find(|spec| spec.label == owner)
+                .map(|spec| spec.localized_label())
+                .unwrap_or_else(|| owner.to_string());
+            self.note(
+                crate::i18n::t_replace(
+                    "settings.keybinding.conflict",
+                    &[("{chord}", &chord), ("{owner}", &owner)],
+                ),
+                cx,
+            );
             return;
         }
         self.settings
@@ -678,7 +688,7 @@ impl Workspace {
         self.refilter_settings(cx);
         self.remember_profiles(cx);
         self.note(
-            format!("Bound to {chord}. Restart dbdelve for it to take effect."),
+            crate::i18n::t_replace("settings.keybinding.bound", &[("{chord}", &chord)]),
             cx,
         );
         cx.notify();
@@ -691,10 +701,7 @@ impl Workspace {
         }
         self.refilter_settings(cx);
         self.remember_profiles(cx);
-        self.note(
-            "Reset to default. Restart dbdelve for it to take effect.".into(),
-            cx,
-        );
+        self.note(crate::i18n::t("settings.keybinding.reset"), cx);
         cx.notify();
     }
 
