@@ -1628,7 +1628,7 @@ impl Workspace {
                     workspace.load_sizes(&id, generation, cx);
                     workspace.reload_databases(&id, generation, cx);
                     if complete && workspace.profile().is_some_and(|front| front.id == id) {
-                        workspace.confirm("Schema refreshed.".into(), cx);
+                        workspace.confirm(crate::i18n::t("toast.schema_refreshed"), cx);
                     }
                     workspace.reread_if_saved(&id, cx);
                 })

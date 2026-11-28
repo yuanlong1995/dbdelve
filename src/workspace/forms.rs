@@ -1972,10 +1972,10 @@ impl Workspace {
             .count();
         let (title, sentence) = match pending.row {
             _ if held > 1 => (
-                "Close tabs",
-                format!(
-                    "{held} tabs have cell edits that have not been applied. \
-                     Closing them discards them."
+                crate::i18n::t("dialog.discard.close_tabs"),
+                crate::i18n::t_replace(
+                    "dialog.discard.close_tabs_body",
+                    &[("{held}", &held.to_string())],
                 ),
             ),
             Some(_) => pending.then.discards_refused_row(),
@@ -1994,7 +1994,7 @@ impl Workspace {
                 .justify_center()
                 .child(
                     dialog(t)
-                        .child(section_label(t, title))
+                        .child(section_label(t, &title))
                         .child(
                             div()
                                 .text_size(px(layout::chrome(layout::TEXT_SM)))
@@ -2016,7 +2016,7 @@ impl Workspace {
                                         1,
                                         button(
                                             "cancel-discard-close",
-                                            "Cancel",
+                                            crate::i18n::t("dialog.button.cancel"),
                                             Tone::Quiet,
                                             Control::Standard,
                                             t,
@@ -2037,7 +2037,7 @@ impl Workspace {
                                         0,
                                         button(
                                             "confirm-discard-close",
-                                            "Discard",
+                                            crate::i18n::t("dialog.button.discard"),
                                             Tone::Danger,
                                             Control::Standard,
                                             t,
@@ -2064,20 +2064,23 @@ impl Workspace {
     /// Remove / Keep, over a recent file found gone when its row was opened.
     pub(crate) fn render_forget_file(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let path = self.profile()?.session.pending_forget.as_ref()?;
+        let name = crate::sql_file::file_name(path);
         Some(self.question(
             "forget-file",
-            "Open",
-            format!(
-                "{} is not there any more. Remove it from the list?",
-                crate::sql_file::file_name(path)
-            ),
+            &crate::i18n::t("dialog.forget.title"),
+            crate::i18n::t_replace("dialog.forget.body", &[("{name}", &name)]),
             [
-                ("keep-file", "Keep", Tone::Quiet, |workspace, _, cx| {
-                    workspace.cancel_forget_file(cx);
-                }),
+                (
+                    "keep-file",
+                    crate::i18n::t("dialog.button.keep"),
+                    Tone::Quiet,
+                    |workspace, _, cx| {
+                        workspace.cancel_forget_file(cx);
+                    },
+                ),
                 (
                     "forget-file",
-                    "Remove",
+                    crate::i18n::t("dialog.button.remove"),
                     Tone::Primary,
                     |workspace, _, cx| workspace.confirm_forget_file(cx),
                 ),
@@ -2093,7 +2096,7 @@ impl Workspace {
         name: &'static str,
         heading: &str,
         question: String,
-        buttons: [(&'static str, &'static str, Tone, DialogAnswer); N],
+        buttons: [(&'static str, String, Tone, DialogAnswer); N],
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let t = popup_theme(cx);
@@ -2337,21 +2340,26 @@ impl Workspace {
         if open.is_empty() {
             return None;
         }
+        let names = open.join(", ");
         Some(self.question(
             "quit",
-            "Quit",
-            format!(
-                "A transaction is open on {}. Quitting ends it, and the server rolls back \
-                 everything it ran.",
-                open.join(", ")
-            ),
+            &crate::i18n::t("dialog.quit.title"),
+            crate::i18n::t_replace("dialog.quit.body", &[("{names}", &names)]),
             [
-                ("cancel-quit", "Cancel", Tone::Quiet, |workspace, _, cx| {
-                    workspace.cancel_quit(cx);
-                }),
-                ("confirm-quit", "Quit", Tone::Danger, |workspace, _, cx| {
-                    workspace.confirm_quit(cx)
-                }),
+                (
+                    "cancel-quit",
+                    crate::i18n::t("dialog.button.cancel"),
+                    Tone::Quiet,
+                    |workspace, _, cx| {
+                        workspace.cancel_quit(cx);
+                    },
+                ),
+                (
+                    "confirm-quit",
+                    crate::i18n::t("dialog.button.quit"),
+                    Tone::Danger,
+                    |workspace, _, cx| workspace.confirm_quit(cx),
+                ),
             ],
             cx,
         ))
@@ -2436,22 +2444,17 @@ impl Workspace {
                 .justify_center()
                 .child(
                     dialog(t)
-                        .child(section_label(t, "Auto-commit"))
+                        .child(section_label(
+                            t,
+                            &crate::i18n::t("dialog.auto_commit.title"),
+                        ))
                         .child(
                             div()
                                 .text_size(px(layout::chrome(layout::TEXT_SM)))
                                 .text_color(t.text_muted)
                                 .child(match failed {
-                                    true => {
-                                        "The transaction open on this connection's own session \
-                                         failed, so it can only be rolled back. Turning \
-                                         auto-commit on ends it."
-                                    }
-                                    false => {
-                                        "A transaction is open on this connection's own \
-                                         session. Turning auto-commit on ends it: commit what \
-                                         it ran, or roll it back."
-                                    }
+                                    true => crate::i18n::t("dialog.auto_commit.failed"),
+                                    false => crate::i18n::t("dialog.auto_commit.open"),
                                 }),
                         )
                         .child(
@@ -2471,9 +2474,9 @@ impl Workspace {
                                         false => icon::CHEVRON_RIGHT,
                                     },
                                 ))
-                                .child(format!(
-                                    "Statements in this transaction ({})",
-                                    statements.len()
+                                .child(crate::i18n::t_replace(
+                                    "dialog.auto_commit.statements",
+                                    &[("{count}", &statements.len().to_string())],
                                 ))
                                 .on_click(move |_, _, cx| {
                                     _ = toggle.update(cx, |workspace, cx| {
@@ -2493,7 +2496,7 @@ impl Workspace {
                                         at(None),
                                         button(
                                             "cancel-end-transaction",
-                                            "Cancel",
+                                            crate::i18n::t("dialog.button.cancel"),
                                             Tone::Quiet,
                                             Control::Standard,
                                             t,
@@ -2514,7 +2517,7 @@ impl Workspace {
                                         at(Some("ROLLBACK")),
                                         button(
                                             "rollback-end-transaction",
-                                            "Roll back",
+                                            crate::i18n::t("dialog.button.rollback"),
                                             Tone::Danger,
                                             Control::Standard,
                                             t,
@@ -2537,7 +2540,7 @@ impl Workspace {
                                         at(Some("COMMIT")),
                                         button(
                                             "commit-end-transaction",
-                                            "Commit",
+                                            crate::i18n::t("dialog.button.commit"),
                                             Tone::Primary,
                                             Control::Standard,
                                             t,
@@ -2574,24 +2577,26 @@ impl Workspace {
             {
                 let name = crate::explorer::query_file_name(query);
                 (
-                    "Delete query",
-                    format!("Delete {name}? Its tab is closed too. This cannot be undone."),
+                    crate::i18n::t("dialog.delete.query_title"),
+                    crate::i18n::t_replace("dialog.delete.query_body_tab", &[("{name}", &name)]),
                 )
             }
-            PendingDelete::Query(query) => (
-                "Delete query",
-                format!(
-                    "Delete {}? This cannot be undone.",
-                    crate::explorer::query_file_name(query)
-                ),
-            ),
+            PendingDelete::Query(query) => {
+                let name = crate::explorer::query_file_name(query);
+                (
+                    crate::i18n::t("dialog.delete.query_title"),
+                    crate::i18n::t_replace("dialog.delete.query_body", &[("{name}", &name)]),
+                )
+            }
             PendingDelete::Folder(name, held) => (
-                "Delete folder",
-                format!(
-                    "Delete {name}? Only the folder goes: the {held} {} in it {} listed \
-                     everywhere else.",
-                    if *held == 1 { "item" } else { "items" },
-                    if *held == 1 { "stays" } else { "stay" },
+                crate::i18n::t("dialog.delete.folder_title"),
+                crate::i18n::t_replace(
+                    if *held == 1 {
+                        "dialog.delete.folder_body_one"
+                    } else {
+                        "dialog.delete.folder_body_many"
+                    },
+                    &[("{name}", name), ("{held}", &held.to_string())],
                 ),
             ),
         };
@@ -2608,7 +2613,7 @@ impl Workspace {
                 .justify_center()
                 .child(
                     dialog(t)
-                        .child(section_label(t, heading))
+                        .child(section_label(t, &heading))
                         .child(
                             div()
                                 .debug_selector({
@@ -2630,7 +2635,7 @@ impl Workspace {
                                         1,
                                         button(
                                             "cancel-delete-query",
-                                            "Cancel",
+                                            crate::i18n::t("dialog.button.cancel"),
                                             Tone::Quiet,
                                             Control::Standard,
                                             t,
@@ -2651,7 +2656,7 @@ impl Workspace {
                                         0,
                                         button(
                                             "confirm-delete-query",
-                                            "Delete",
+                                            crate::i18n::t("dialog.button.delete"),
                                             Tone::Danger,
                                             Control::Standard,
                                             t,
@@ -2905,16 +2910,23 @@ impl Workspace {
         // The buffer may have been typed in since the run started, so this
         // is the line the statement ran from, in the text it ran from.
         let line = queue.sql.get(..failed.start)?.matches('\n').count() + 1;
-        let message = format!(
-            "Statement {} of the selection, at line {line}, {}, failed: {} {} {} not run.",
-            queue.done.len(),
-            crate::session::query_label(&failed.sql),
-            error.message,
-            queue.remaining.len(),
-            match queue.remaining.len() {
-                1 => "statement after it has",
-                _ => "statements after it have",
-            },
+        let label = crate::session::query_label(&failed.sql);
+        let rest = queue.remaining.len().to_string();
+        let tail = crate::i18n::t(if queue.remaining.len() == 1 {
+            "dialog.queue.tail_one"
+        } else {
+            "dialog.queue.tail_many"
+        });
+        let message = crate::i18n::t_replace(
+            "dialog.queue.body",
+            &[
+                ("{n}", &queue.done.len().to_string()),
+                ("{line}", &line.to_string()),
+                ("{label}", &label),
+                ("{error}", &error.message),
+                ("{rest}", &rest),
+                ("{tail}", &tail),
+            ],
         );
 
         let stop = cx.entity().downgrade();
@@ -2930,7 +2942,7 @@ impl Workspace {
                 .justify_center()
                 .child(
                     dialog(t)
-                        .child(section_label(t, "Run stopped"))
+                        .child(section_label(t, &crate::i18n::t("dialog.queue.title")))
                         .child(
                             div()
                                 .id("queue-failure-message")
@@ -2944,11 +2956,7 @@ impl Workspace {
                             div()
                                 .text_size(px(layout::chrome(layout::TEXT_SM)))
                                 .text_color(t.text_muted)
-                                .child(
-                                    "Stop leaves the results so far on screen and sends none of \
-                                     the rest. Continue sends the statement after the one that \
-                                     failed.",
-                                ),
+                                .child(crate::i18n::t("dialog.queue.hint")),
                         )
                         .child(
                             div()
@@ -2961,7 +2969,7 @@ impl Workspace {
                                         1,
                                         button(
                                             "stop-queue",
-                                            "Stop",
+                                            crate::i18n::t("dialog.button.stop"),
                                             Tone::Quiet,
                                             Control::Standard,
                                             t,
@@ -2982,7 +2990,7 @@ impl Workspace {
                                         0,
                                         button(
                                             "continue-queue",
-                                            "Continue",
+                                            crate::i18n::t("dialog.button.continue"),
                                             Tone::Primary,
                                             Control::Standard,
                                             t,
@@ -3037,6 +3045,11 @@ impl Workspace {
         let refresh = cancel.clone();
         let approve = cancel.clone();
         let tick = cancel.clone();
+        let stale_title = if editing {
+            crate::i18n::t("dialog.stale.edit_title")
+        } else {
+            crate::i18n::t("dialog.stale.refresh_title")
+        };
 
         Some(
             div()
@@ -3048,25 +3061,16 @@ impl Workspace {
                 .justify_center()
                 .child(
                     dialog(t)
-                        .child(section_label(
-                            t,
-                            match editing {
-                                true => "Edit rows restored from your last session?",
-                                false => "Refresh with this query?",
-                            },
-                        ))
+                        .child(section_label(t, &stale_title))
                         // From the status bar's Refresh, the statement alone:
                         // it is what the question is about.
                         .children(editing.then(|| {
                             div()
                                 .text_size(px(layout::chrome(layout::TEXT_SM)))
                                 .text_color(t.text_muted)
-                                .child(format!(
-                                    "These rows were fetched {age} ago, before dbdelve was \
-                                     last closed, and were restored from that session rather \
-                                     than read again. Anything changed in the database since \
-                                     isn't shown here, and an edit overwrites whatever the \
-                                     cell holds now."
+                                .child(crate::i18n::t_replace(
+                                    "dialog.stale.body",
+                                    &[("{age}", &age)],
                                 ))
                         }))
                         .children(refresh_sql.map(|sql| {
@@ -3078,7 +3082,7 @@ impl Workspace {
                                     div()
                                         .text_size(px(layout::chrome(layout::TEXT_SM)))
                                         .text_color(t.text_muted)
-                                        .child("Refresh runs:")
+                                        .child(crate::i18n::t("dialog.stale.refresh_runs"))
                                 }))
                                 .child(
                                     div()
@@ -3101,7 +3105,7 @@ impl Workspace {
                                 Checkbox::new("dont-ask-stale")
                                     .text_size(px(layout::chrome(layout::TEXT_SM)))
                                     .font_weight(FontWeight::BOLD)
-                                    .label("Don't ask again for this connection")
+                                    .label(crate::i18n::t("dialog.stale.dont_ask"))
                                     .checked(dont_ask)
                                     .on_click(move |_, _, cx| {
                                         _ = tick.update(cx, |workspace, cx| {
@@ -3122,7 +3126,7 @@ impl Workspace {
                                         if editing { 2 } else { 1 },
                                         button(
                                             "cancel-stale-edit",
-                                            "Cancel",
+                                            crate::i18n::t("dialog.button.cancel"),
                                             Tone::Quiet,
                                             Control::Standard,
                                             t,
@@ -3143,7 +3147,7 @@ impl Workspace {
                                         usize::from(editing),
                                         button(
                                             "refresh-stale-edit",
-                                            "Refresh",
+                                            crate::i18n::t("dialog.button.refresh"),
                                             match editing {
                                                 true => Tone::Quiet,
                                                 false => Tone::Primary,
@@ -3167,7 +3171,7 @@ impl Workspace {
                                         0,
                                         button(
                                             "approve-stale-edit",
-                                            "Edit anyway",
+                                            crate::i18n::t("dialog.button.edit_anyway"),
                                             Tone::Primary,
                                             Control::Standard,
                                             t,
@@ -3293,7 +3297,7 @@ impl Workspace {
                                         1,
                                         button(
                                             "cancel-apply",
-                                            "Cancel",
+                                            crate::i18n::t("dialog.button.cancel"),
                                             Tone::Quiet,
                                             Control::Standard,
                                             t,
@@ -3319,9 +3323,9 @@ impl Workspace {
                                         button(
                                             "run-apply",
                                             if running && grants.is_some() {
-                                                "Running…"
+                                                crate::i18n::t("dialog.button.running")
                                             } else {
-                                                "Run"
+                                                crate::i18n::t("dialog.button.run")
                                             },
                                             if running { Tone::Quiet } else { Tone::Primary },
                                             Control::Standard,
@@ -4735,9 +4739,7 @@ fn shortcut_menu(
 /// a shortcut made without it would open the same name in any database.
 fn unknown_database_items(menu: PopupMenu) -> PopupMenu {
     menu.separator()
-        .item(
-            PopupMenuItem::new(crate::i18n::t("explorer.menu.add_to_folder")).disabled(true),
-        )
+        .item(PopupMenuItem::new(crate::i18n::t("explorer.menu.add_to_folder")).disabled(true))
         .item(PopupMenuItem::new(crate::i18n::t("explorer.menu.pin")).disabled(true))
         .label("The database is not known yet.")
 }

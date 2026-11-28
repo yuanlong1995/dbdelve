@@ -1145,8 +1145,11 @@ impl Workspace {
                 match (refusals.is_empty(), copied) {
                     (true, _) => workspace.confirm(
                         match copied {
-                            1 => "Copied the CREATE statement.".to_string(),
-                            n => format!("Copied {n} CREATE statements."),
+                            1 => crate::i18n::t("toast.copied_create"),
+                            n => crate::i18n::t_replace(
+                                "toast.copied_create_n",
+                                &[("{n}", &n.to_string())],
+                            ),
                         },
                         cx,
                     ),
@@ -1262,7 +1265,7 @@ impl Workspace {
                     match result {
                         Ok(ddl) => {
                             cx.write_to_clipboard(ClipboardItem::new_string(ddl));
-                            workspace.confirm("Copied the CREATE statement.".into(), cx);
+                            workspace.confirm(crate::i18n::t("toast.copied_create"), cx);
                         }
                         Err(error) => {
                             workspace.note(format!("Could not read the DDL: {error}"), cx)
@@ -1379,7 +1382,7 @@ impl Workspace {
             return;
         }
         cx.write_to_clipboard(ClipboardItem::new_string(ready.join("\n\n")));
-        self.confirm("Copied the CREATE statement.".into(), cx);
+        self.confirm(crate::i18n::t("toast.copied_create"), cx);
     }
 
     /// Put one of the listed definitions on the clipboard.
@@ -1395,7 +1398,7 @@ impl Workspace {
             return;
         }
         cx.write_to_clipboard(ClipboardItem::new_string(text.clone()));
-        self.confirm("Copied the CREATE statement.".into(), cx);
+        self.confirm(crate::i18n::t("toast.copied_create"), cx);
     }
 
     pub(crate) fn load_structure(
@@ -2240,7 +2243,7 @@ impl Workspace {
             return;
         };
         cx.write_to_clipboard(ClipboardItem::new_string(sql));
-        self.confirm("Copied the INSERT template.".into(), cx);
+        self.confirm(crate::i18n::t("toast.copied_insert"), cx);
     }
 
     pub(crate) fn show_structure_section(

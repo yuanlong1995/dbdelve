@@ -254,4 +254,28 @@ mod tests {
             assert_eq!(en.get(key).map(String::as_str), Some(english), "{key}");
         }
     }
+
+    #[test]
+    fn query_chrome_and_dialog_keys_are_chinese() {
+        let zh = zh_catalog();
+        let en = en_catalog();
+        for (key, chinese, english) in [
+            ("query.toolbar.run", "运行", "Run"),
+            ("query.toolbar.data", "数据", "Data"),
+            ("query.filter.add", "添加筛选", "Add filter"),
+            ("query.switcher.messages", "消息", "Messages"),
+            ("dialog.button.cancel", "取消", "Cancel"),
+            ("dialog.button.discard", "丢弃", "Discard"),
+            ("dialog.discard.title_close", "关闭标签页", "Close tab"),
+            ("dialog.queue.title", "运行已停止", "Run stopped"),
+            (
+                "toast.copied_create",
+                "已复制 CREATE 语句。",
+                "Copied the CREATE statement.",
+            ),
+        ] {
+            assert_eq!(zh.get(key).map(String::as_str), Some(chinese), "{key}");
+            assert_eq!(en.get(key).map(String::as_str), Some(english), "{key}");
+        }
+    }
 }

@@ -2638,41 +2638,53 @@ pub(crate) enum AfterEdits {
 impl AfterEdits {
     /// The prompt's title, and the act that discards the edits as the subject
     /// of its sentence.
-    fn leaves(&self) -> (&'static str, &'static str) {
+    fn leaves(&self) -> (String, String) {
         match self {
-            Self::Close { .. } => ("Close tab", "Closing it"),
+            Self::Close { .. } => (
+                crate::i18n::t("dialog.discard.title_close"),
+                crate::i18n::t("dialog.discard.act.close"),
+            ),
             Self::Requery { .. }
             | Self::Refresh
             | Self::Filter { .. }
             | Self::ViewSorting(_)
-            | Self::Sort(_) => ("Discard edits", "Reading the rows again"),
-            Self::Run | Self::Rerun { .. } => ("Discard edits", "Running the statement"),
+            | Self::Sort(_) => (
+                crate::i18n::t("dialog.discard.title_edits"),
+                crate::i18n::t("dialog.discard.act.reread"),
+            ),
+            Self::Run | Self::Rerun { .. } => (
+                crate::i18n::t("dialog.discard.title_edits"),
+                crate::i18n::t("dialog.discard.act.run"),
+            ),
             // Reached only over a row the server refused: any other Row view's
             // row is sent first, and a Draft view is not asked.
-            Self::Activate(_) => ("Discard edits", "Switching to another tab"),
-            Self::EditMode(_) => ("Discard edits", "Switching the edit mode"),
+            Self::Activate(_) => (
+                crate::i18n::t("dialog.discard.title_edits"),
+                crate::i18n::t("dialog.discard.act.switch_tab"),
+            ),
+            Self::EditMode(_) => (
+                crate::i18n::t("dialog.discard.title_edits"),
+                crate::i18n::t("dialog.discard.act.switch_mode"),
+            ),
         }
     }
 
     /// The prompt's title and its sentence: what the edits are discarded by.
-    pub(crate) fn discards(&self) -> (&'static str, String) {
+    pub(crate) fn discards(&self) -> (String, String) {
         let (title, act) = self.leaves();
         (
             title,
-            format!("This tab has cell edits that have not been applied. {act} discards them."),
+            crate::i18n::t_replace("dialog.discard.body", &[("{act}", &act)]),
         )
     }
 
     /// The same prompt over a row of a Row view the server refused, whose
     /// edits are all that Discard drops.
-    pub(crate) fn discards_refused_row(&self) -> (&'static str, String) {
+    pub(crate) fn discards_refused_row(&self) -> (String, String) {
         let (title, act) = self.leaves();
         (
             title,
-            format!(
-                "The server refused a row of this tab, so its edits have not been applied. \
-                 {act} discards that row's edits."
-            ),
+            crate::i18n::t_replace("dialog.discard.body_refused", &[("{act}", &act)]),
         )
     }
 }
@@ -7297,14 +7309,15 @@ mod tests {
 
     #[test]
     fn the_discard_prompt_names_what_discards_the_edits() {
+        crate::i18n::apply(crate::i18n::LanguagePreference::English);
         let close = (
-            "Close tab",
+            "Close tab".to_string(),
             "This tab has cell edits that have not been applied. Closing it discards them."
                 .to_string(),
         );
         assert_eq!(AfterEdits::Close { deleting: None }.discards(), close);
         let reading = (
-            "Discard edits",
+            "Discard edits".to_string(),
             "This tab has cell edits that have not been applied. Reading the rows again \
              discards them."
                 .to_string(),
@@ -7324,7 +7337,7 @@ mod tests {
             assert_eq!(then.discards(), reading);
         }
         let running = (
-            "Discard edits",
+            "Discard edits".to_string(),
             "This tab has cell edits that have not been applied. Running the statement \
              discards them."
                 .to_string(),
@@ -7342,6 +7355,7 @@ mod tests {
 
     #[test]
     fn the_prompt_over_a_refused_row_says_whose_edits_go_and_what_discards_them() {
+        crate::i18n::apply(crate::i18n::LanguagePreference::English);
         let refused = |then: AfterEdits| then.discards_refused_row().1;
         assert_eq!(
             refused(AfterEdits::Close { deleting: None }),
