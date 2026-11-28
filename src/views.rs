@@ -286,18 +286,24 @@ fn render_editor_surface(
                 // editor drew permanently greyed -- dbdelve registers neither
                 // provider, and no language server is coming.
                 .context_menu(|menu, _, cx| {
-                    menu.menu("Cut", Box::new(input::Cut))
-                        .menu("Copy", Box::new(input::Copy))
+                    menu.menu(crate::i18n::t("query.menu.cut"), Box::new(input::Cut))
+                        .menu(crate::i18n::t("query.menu.copy"), Box::new(input::Copy))
                         .menu_with_disabled(
-                            "Paste",
+                            crate::i18n::t("query.menu.paste"),
                             cx.read_from_clipboard().is_none(),
                             Box::new(input::Paste),
                         )
                         .separator()
-                        .menu("Select All", Box::new(input::SelectAll))
+                        .menu(
+                            crate::i18n::t("query.menu.select_all"),
+                            Box::new(input::SelectAll),
+                        )
                         .separator()
-                        .menu("Format Query", Box::new(FormatQuery))
-                        .menu("Toggle Line Comment", Box::new(ToggleComment))
+                        .menu(crate::i18n::t("query.menu.format"), Box::new(FormatQuery))
+                        .menu(
+                            crate::i18n::t("query.menu.toggle_comment"),
+                            Box::new(ToggleComment),
+                        )
                 }),
         );
     let top = div()
@@ -440,17 +446,18 @@ fn render_file_banner(
     let t = *theme(cx);
     let asking = file.conflict == Some(Conflict::Asking);
     // Asking first: a file deleted and then written again is still `None`
-    // in `saved`, but it is there to reload.
-    let label = match () {
-        _ if asking => "Changed on disk",
-        _ if file.saved.is_none() => "Deleted on disk",
+    // in `saved`, but it is there to reload. Debug ids stay English so e2e
+    // selectors do not move with the locale.
+    let (debug, label) = match () {
+        _ if asking => ("Changed on disk", crate::i18n::t("query.banner.changed")),
+        _ if file.saved.is_none() => ("Deleted on disk", crate::i18n::t("query.banner.deleted")),
         _ => return None,
     };
     let reload = cx.entity().downgrade();
     let keep = reload.clone();
     Some(
         control_row()
-            .debug_selector(move || format!("file-banner: {label}"))
+            .debug_selector(move || format!("file-banner: {debug}"))
             .gap(px(layout::SPACE_SM))
             .border_b_1()
             .border_color(t.border)
@@ -460,22 +467,32 @@ fn render_file_banner(
             .child(div().flex_1())
             .when(asking, |row| {
                 row.child(
-                    button("reload-file", "Reload", Tone::Quiet, Control::Compact, t).on_click(
-                        move |_, window, cx| {
-                            _ = reload.update(cx, |workspace, cx| {
-                                workspace.answer_file_bar(id, true, window, cx);
-                            });
-                        },
-                    ),
+                    button(
+                        "reload-file",
+                        crate::i18n::t("query.banner.reload"),
+                        Tone::Quiet,
+                        Control::Compact,
+                        t,
+                    )
+                    .on_click(move |_, window, cx| {
+                        _ = reload.update(cx, |workspace, cx| {
+                            workspace.answer_file_bar(id, true, window, cx);
+                        });
+                    }),
                 )
                 .child(
-                    button("keep-mine", "Keep Mine", Tone::Quiet, Control::Compact, t).on_click(
-                        move |_, window, cx| {
-                            _ = keep.update(cx, |workspace, cx| {
-                                workspace.answer_file_bar(id, false, window, cx);
-                            });
-                        },
-                    ),
+                    button(
+                        "keep-mine",
+                        crate::i18n::t("query.banner.keep_mine"),
+                        Tone::Quiet,
+                        Control::Compact,
+                        t,
+                    )
+                    .on_click(move |_, window, cx| {
+                        _ = keep.update(cx, |workspace, cx| {
+                            workspace.answer_file_bar(id, false, window, cx);
+                        });
+                    }),
                 )
             })
             .into_any_element(),
@@ -993,7 +1010,7 @@ fn render_filter_bar(
                             false => filter
                                 .column
                                 .clone()
-                                .unwrap_or_else(|| "Column…".to_string()),
+                                .unwrap_or_else(|| crate::i18n::t("query.filter.column")),
                         },
                         Tone::Quiet,
                         Control::Compact,
@@ -1091,7 +1108,7 @@ fn render_filter_bar(
                         Control::Compact,
                         t,
                     )
-                    .tooltip("Remove filter")
+                    .tooltip(crate::i18n::t("query.filter.remove"))
                     .on_click(move |_, window, cx| {
                         window.dispatch_action(Box::new(RemoveFilter { row }), cx);
                     }),
@@ -1107,11 +1124,16 @@ fn render_filter_bar(
                     })
                 }))
                 .child(
-                    button("add-filter", "Add filter", Tone::Quiet, Control::Compact, t).on_click(
-                        |_, window, cx| {
-                            window.dispatch_action(Box::new(AddFilter), cx);
-                        },
-                    ),
+                    button(
+                        "add-filter",
+                        crate::i18n::t("query.filter.add"),
+                        Tone::Quiet,
+                        Control::Compact,
+                        t,
+                    )
+                    .on_click(|_, window, cx| {
+                        window.dispatch_action(Box::new(AddFilter), cx);
+                    }),
                 )
                 .child(div().flex_1())
                 .child(controls),
@@ -1122,7 +1144,8 @@ fn render_filter_bar(
 /// `AND` or `OR`, as the two-state button it is. A dropdown of two rows is a
 /// menu to open for something a click already says.
 fn join_button(id: impl Into<gpui::ElementId>, conjunction: Conjunction, t: Theme) -> Button {
-    button(id, conjunction.as_str(), Tone::Quiet, Control::Compact, t).tooltip("AND or OR")
+    button(id, conjunction.as_str(), Tone::Quiet, Control::Compact, t)
+        .tooltip(crate::i18n::t("query.filter.join_tooltip"))
 }
 
 /// A filter bar's value box: a code editor, dressed as the small one-line
@@ -1923,7 +1946,7 @@ fn result_switcher(tab: &QueryTab, cx: &mut Context<Workspace>) -> Option<AnyEle
                 .first()
                 .map(|said| query_label(said.sql))
                 .filter(|label| !label.is_empty())
-                .unwrap_or_else(|| "Result".into());
+                .unwrap_or_else(|| crate::i18n::t("query.switcher.result"));
             vec![result_chip(
                 tab.id,
                 0,
@@ -1940,7 +1963,7 @@ fn result_switcher(tab: &QueryTab, cx: &mut Context<Workspace>) -> Option<AnyEle
         let id = tab.id;
         chips.push(
             switcher_chip("messages-chip", messages_shown, false, t)
-                .child("Messages")
+                .child(crate::i18n::t("query.switcher.messages"))
                 .child(div().text_color(t.text_faint).child(compact_count(count)))
                 .on_click(cx.listener(move |workspace, _: &ClickEvent, _, cx| {
                     workspace.show_messages(Tab::Query(id), cx);
@@ -2223,7 +2246,7 @@ fn render_row_inspector(
     }
     row_panel.on_screen.set(true);
 
-    let fold = |id: &'static str, tooltip: &'static str, cx: &mut Context<Workspace>| {
+    let fold = |id: &'static str, tooltip: String, cx: &mut Context<Workspace>| {
         icon_button(id, icon::ROW_PANEL, Tone::Quiet, Control::Compact, t)
             .tooltip(tooltip)
             .on_click(cx.listener(|workspace, _, window, cx| {
@@ -2244,7 +2267,11 @@ fn render_row_inspector(
                         .h(px(layout::chrome(layout::TAB_HEIGHT)))
                         .flex()
                         .items_center()
-                        .child(fold("show-row-inspector", "Show the row panel", cx)),
+                        .child(fold(
+                            "show-row-inspector",
+                            crate::i18n::t("query.row.show_panel"),
+                            cx,
+                        )),
                 )
                 .into_any_element(),
         );
@@ -2297,8 +2324,8 @@ fn render_row_inspector(
             t,
         )
         .tooltip(match editing {
-            true => "Done editing",
-            false => "Edit this row",
+            true => crate::i18n::t("query.row.done_editing"),
+            false => crate::i18n::t("query.row.edit"),
         })
         .on_click(cx.listener(|workspace, _, _, cx| {
             workspace.toggle_row_panel_edit(cx);
@@ -2326,12 +2353,14 @@ fn render_row_inspector(
                             // A row added in the grid is past the rows the
                             // result has, and "3 of 2" would read as a bug.
                             .child(match row_ix < rows {
-                                true => format!(
-                                    "Row {} of {}",
-                                    group_thousands(row_ix as u64 + 1),
-                                    group_thousands(rows as u64)
+                                true => crate::i18n::t_replace(
+                                    "query.row.of",
+                                    &[
+                                        ("{n}", &group_thousands(row_ix as u64 + 1)),
+                                        ("{total}", &group_thousands(rows as u64)),
+                                    ],
                                 ),
-                                false => "New row".to_string(),
+                                false => crate::i18n::t("query.row.new"),
                             }),
                     )
                     .child(
@@ -2340,7 +2369,11 @@ fn render_row_inspector(
                             .flex()
                             .items_center()
                             .children(edit_toggle)
-                            .child(fold("hide-row-inspector", "Hide the row panel", cx))
+                            .child(fold(
+                                "hide-row-inspector",
+                                crate::i18n::t("query.row.hide_panel"),
+                                cx,
+                            ))
                             .child(
                                 icon_button(
                                     "close-row-inspector",
@@ -2349,7 +2382,7 @@ fn render_row_inspector(
                                     Control::Compact,
                                     t,
                                 )
-                                .tooltip("Close the row panel")
+                                .tooltip(crate::i18n::t("query.row.close_panel"))
                                 .on_click(move |_, _, cx| {
                                     table.update(cx, |table, cx| table.clear_selection(cx));
                                 }),
@@ -2602,30 +2635,32 @@ fn render_row_inspector(
                             })
                             .when(!chips.is_empty(), |row| {
                                 row.child(div().flex().gap(px(layout::SPACE_XS)).children(
-                                    chips.into_iter().enumerate().map(|(chip_ix, (label, value))| {
-                                        let tone = match held.as_ref() == Some(&value) {
-                                            true => Tone::Primary,
-                                            false => Tone::Quiet,
-                                        };
-                                        button(
-                                            format!("row-chip-{col_ix}-{chip_ix}"),
-                                            label,
-                                            tone,
-                                            Control::Inline,
-                                            t,
-                                        )
-                                        .on_click(cx.listener(
-                                            move |workspace, _, window, cx| {
-                                                workspace.stage_row_field(
-                                                    row_ix,
-                                                    col_ix,
-                                                    value.clone(),
-                                                    window,
-                                                    cx,
-                                                );
-                                            },
-                                        ))
-                                    }),
+                                    chips.into_iter().enumerate().map(
+                                        |(chip_ix, (label, value))| {
+                                            let tone = match held.as_ref() == Some(&value) {
+                                                true => Tone::Primary,
+                                                false => Tone::Quiet,
+                                            };
+                                            button(
+                                                format!("row-chip-{col_ix}-{chip_ix}"),
+                                                label,
+                                                tone,
+                                                Control::Inline,
+                                                t,
+                                            )
+                                            .on_click(
+                                                cx.listener(move |workspace, _, window, cx| {
+                                                    workspace.stage_row_field(
+                                                        row_ix,
+                                                        col_ix,
+                                                        value.clone(),
+                                                        window,
+                                                        cx,
+                                                    );
+                                                }),
+                                            )
+                                        },
+                                    ),
                                 ))
                             })
                     })),
@@ -2673,9 +2708,11 @@ fn json_highlights(
 /// One chip of a two-way toggle over the results pane. It carries the command
 /// it runs rather than deciding from its label, because there are two of these
 /// toggles now -- an object tab's data and structure, and a query tab's rows
-/// and plan -- and a label is not what tells them apart.
+/// and plan -- and a label is not what tells them apart. `id` stays English
+/// so locale does not move the element identity.
 fn preview_tab(
-    label: &'static str,
+    id: &'static str,
+    label: String,
     path: &'static str,
     selected: bool,
     command: Command,
@@ -2683,7 +2720,7 @@ fn preview_tab(
 ) -> impl IntoElement {
     let t = *theme(cx);
     div()
-        .id(label)
+        .id(id)
         .flex()
         .items_center()
         .gap(px(layout::SPACE_XS))
@@ -3618,7 +3655,7 @@ fn render_tab_strip(
                                     Control::Inline,
                                     t,
                                 )
-                                .tooltip("Close tab")
+                                .tooltip(crate::i18n::t("query.tab.close"))
                                 .on_click(move |_, window, cx| {
                                     // Or the chip underneath activates the tab
                                     // this just closed, in the same click.
@@ -3693,7 +3730,7 @@ fn render_tab_strip(
                                             Control::Inline,
                                             t,
                                         )
-                                        .tooltip("Close tab")
+                                        .tooltip(crate::i18n::t("query.tab.close"))
                                         .on_click(
                                             move |_, window, cx| {
                                                 // Or the chip underneath activates
@@ -3788,7 +3825,7 @@ fn render_tab_strip(
                                 Control::Inline,
                                 t,
                             )
-                            .tooltip("Close tab")
+                            .tooltip(crate::i18n::t("query.tab.close"))
                             .on_click(move |_, window, cx| {
                                 // Or the chip underneath activates the tab
                                 // this just closed, in the same click.
@@ -3939,6 +3976,7 @@ fn render_query_toolbar(
                 .gap(px(layout::SPACE_XS))
                 .child(preview_tab(
                     "Data",
+                    crate::i18n::t("query.toolbar.data"),
                     icon::TABLE,
                     tab.plan_shown().is_none() && !tab.messages_shown(),
                     Command::ShowPlan(false),
@@ -3946,6 +3984,7 @@ fn render_query_toolbar(
                 ))
                 .child(preview_tab(
                     "Plan",
+                    crate::i18n::t("query.toolbar.plan"),
                     icon::PLAN,
                     tab.plan_shown().is_some(),
                     Command::ShowPlan(true),
@@ -3958,15 +3997,21 @@ fn render_query_toolbar(
     // since a queue's results can each be a different table.
     let new_row = session
         .query_insert_target(target, cx)
-        .map(|(_, table, _)| insert_button("new-row", format!("Insert in {table}"), t));
+        .map(|(_, table, _)| {
+            insert_button(
+                "new-row",
+                crate::i18n::t_replace("query.toolbar.insert_in", &[("{table}", &table)]),
+                t,
+            )
+        });
 
     // First on the bar that is the editor/results boundary, and on every query
     // tab: an empty pane is exactly the room someone writing DDL wants back.
     let results_toggle = session.active_query_tab().map(|tab| {
         let label = if tab.results_hidden {
-            "Show results"
+            crate::i18n::t("query.toolbar.show_results")
         } else {
-            "Hide results"
+            crate::i18n::t("query.toolbar.hide_results")
         };
         icon_button(
             "toggle-results",
@@ -3994,7 +4039,7 @@ fn render_query_toolbar(
         .children(new_row)
         .children(session.active_query_tab().map(|_| {
             icon_button("save-query", icon::SAVE, Tone::Quiet, Control::Compact, t)
-                .tooltip_with_action("Save", &SaveQuery, None)
+                .tooltip_with_action(crate::i18n::t("query.toolbar.save"), &SaveQuery, None)
                 .on_click(move |_, window, cx| {
                     _ = save_workspace.update(cx, |workspace, cx| {
                         workspace.save_query(&SaveQuery, window, cx);
@@ -4026,7 +4071,7 @@ fn render_query_toolbar(
                         t,
                     )
                     .tooltip_with_action(
-                        "Explain",
+                        crate::i18n::t("query.toolbar.explain"),
                         &ExplainQuery {
                             mode: ExplainMode::Plan,
                         },
@@ -4039,8 +4084,20 @@ fn render_query_toolbar(
                             // same way a filter operator it cannot express is not.
                             .filter(|mode| engine.explain_prefix(*mode).is_some())
                             .fold(menu, |menu, mode| {
+                                let (label_key, caption_key) = match mode {
+                                    ExplainMode::Plan => {
+                                        ("query.explain.plan", "query.explain.plan_caption")
+                                    }
+                                    ExplainMode::Analyze => {
+                                        ("query.explain.analyze", "query.explain.analyze_caption")
+                                    }
+                                };
                                 menu.menu(
-                                    format!("{} — {}", mode.label(), mode.caption()),
+                                    format!(
+                                        "{} — {}",
+                                        crate::i18n::t(label_key),
+                                        crate::i18n::t(caption_key)
+                                    ),
                                     Box::new(ExplainQuery { mode }),
                                 )
                             })
@@ -4052,7 +4109,7 @@ fn render_query_toolbar(
             // what the surface is for, and the fill is the only hierarchy
             // available without spending a colour on it.
             icon_button("run-query", icon::RUN, Tone::Primary, Control::Compact, t)
-                .tooltip_with_action("Run", &RunQuery, None)
+                .tooltip_with_action(crate::i18n::t("query.toolbar.run"), &RunQuery, None)
                 .on_click(move |_, window, cx| {
                     _ = run_workspace.update(cx, |workspace, cx| {
                         workspace.run_query(&RunQuery, window, cx);
@@ -4082,6 +4139,7 @@ fn relation_controls(
                 .gap(px(layout::SPACE_XS))
                 .child(preview_tab(
                     "Data",
+                    crate::i18n::t("query.toolbar.data"),
                     icon::TABLE,
                     !structure,
                     Command::ShowStructure(false),
@@ -4089,13 +4147,17 @@ fn relation_controls(
                 ))
                 .child(preview_tab(
                     "Structure",
+                    crate::i18n::t("query.toolbar.structure"),
                     icon::STRUCTURE,
                     structure,
                     Command::ShowStructure(true),
                     cx,
                 )),
         )
-        .children(takes_inserts.then(|| insert_button("new-row", "Insert".into(), t)))
+        .children(
+            takes_inserts
+                .then(|| insert_button("new-row", crate::i18n::t("query.toolbar.insert"), t)),
+        )
 }
 
 /// A table's neighbourhood in its schema's diagram, where the profile draws

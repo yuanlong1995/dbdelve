@@ -930,7 +930,7 @@ impl Workspace {
             false => crate::store::delete_scratch(profile_id, id),
         };
         let note = match deleted {
-            Ok(()) => format!("Saved {}.", file_name(&path)),
+            Ok(()) => crate::i18n::t_replace("toast.saved", &[("{name}", &file_name(&path))]),
             Err(message) => message,
         };
         if new_saved_query {
