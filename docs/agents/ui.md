@@ -265,10 +265,13 @@ The redraw hazard, the one that costs CPU, is in `AGENTS.md`, "GPUI hazards". Th
 ## Animation
 
 App-layer durations live in `src/theme/motion.rs` (`DURATION_FAST` 150ms,
-`DURATION_NORMAL` 180ms, `DURATION_SLOW` 220ms, `DURATION_EMPHASIS` 280ms).
-Welcome field logos, form tunnel reveals and copy-feedback fades read those
-constants; longer welcome entrance choreography stays local to
-`workspace/welcome.rs`. Hover states are still instant.
+`DURATION_NORMAL` 180ms, `DURATION_SLOW` 220ms, `DURATION_EMPHASIS` 280ms),
+plus `fade_in` / `settle_in` helpers. Welcome field logos, form tunnel
+reveals, copy-feedback fades, status/welcome/queries notices, sidebar show
+and the settings sheet read those; longer welcome entrance choreography stays
+local to `workspace/welcome.rs`. Tab-strip chip glides stay on
+`scroller::Shift` (unchanged feel). Hover states are still instant.
+`reduce_motion` skips the decorative fades.
 
 Chrome fonts follow the UI locale: when Simplified Chinese is active and no
 chrome face is stored, `Fonts::default_chrome_for` picks the first installed
@@ -311,6 +314,11 @@ These things move:
   at `form_entrance_ms`, and `reduce_motion` skips it. Its SSH and AWS SSM rows settle in
   once over 220ms when the tunnel is switched on (`revealed`, keyed by the
   transport and row, so switching transports replays the entrance). Neither repeats.
+- **Status / welcome / queries notices** fade in once over `DURATION_FAST`
+  when they mount (`fade_in`).
+- **Sidebar show** and the **settings sheet** settle in over
+  `DURATION_NORMAL` (`settle_in`). Hide is still a cut: exit animation would
+  need a closing lifecycle.
 
 Anything else that moves needs raising first, and a second repeating animation
 means building the shared throttled clock and moving both onto it.

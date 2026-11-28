@@ -2706,7 +2706,7 @@ impl Workspace {
 
         let (title, message, confirm, tone) = match stop {
             Stop::Upgrade(needed) => (
-                "Mode",
+                crate::i18n::t("dialog.pending.mode_title"),
                 // `Destructive::Unreadable` only reaches `Upgrade` where the
                 // server's read-only setting cannot be relied on to stop a
                 // write dbdelve cannot parse (`Engine::unreadable_reason`), so
@@ -2717,37 +2717,48 @@ impl Workspace {
                     .destructive
                     .contains(&Destructive::Unreadable)
                 {
-                    format!(
-                        "{name} is in {current_mode} mode. dbdelve can't parse this, and {}, \
-                         so it needs {}.",
-                        profile.config.engine().unreadable_reason(),
-                        needed.label()
+                    crate::i18n::t_replace(
+                        "dialog.pending.unreadable_upgrade",
+                        &[
+                            ("{name}", &name),
+                            ("{current}", current_mode),
+                            ("{reason}", profile.config.engine().unreadable_reason()),
+                            ("{needed}", needed.label()),
+                        ],
                     )
                 } else {
-                    format!(
-                        "{name} is in {current_mode} mode. This needs {}.",
-                        needed.label()
+                    crate::i18n::t_replace(
+                        "dialog.pending.needs_mode",
+                        &[
+                            ("{name}", &name),
+                            ("{current}", current_mode),
+                            ("{needed}", needed.label()),
+                        ],
                     )
                 },
                 if sql.is_some() {
-                    format!("Switch to {} and run", needed.label())
+                    crate::i18n::t_replace(
+                        "dialog.pending.switch_and_run",
+                        &[("{needed}", needed.label())],
+                    )
                 } else {
-                    format!("Switch to {}", needed.label())
+                    crate::i18n::t_replace(
+                        "dialog.pending.switch_to",
+                        &[("{needed}", needed.label())],
+                    )
                 },
                 Tone::Primary,
             ),
             Stop::Confirm(kind) => (
-                "Confirm",
-                format!("This is a {}. It cannot be undone.", kind.label()),
-                "Run".to_string(),
+                crate::i18n::t("dialog.pending.confirm_title"),
+                crate::i18n::t_replace("dialog.pending.destructive", &[("{kind}", kind.label())]),
+                crate::i18n::t("dialog.pending.run"),
                 Tone::Danger,
             ),
             Stop::RunOnce => (
-                "Unreadable statement",
-                "dbdelve can't parse this, so it can't tell what it does or whether \
-                 this connection's mode covers it."
-                    .to_string(),
-                "Run once".to_string(),
+                crate::i18n::t("dialog.pending.unreadable_title"),
+                crate::i18n::t("dialog.pending.unreadable_body"),
+                crate::i18n::t("dialog.pending.run_once"),
                 Tone::Danger,
             ),
         };
@@ -2766,7 +2777,7 @@ impl Workspace {
                 .justify_center()
                 .child(
                     dialog(t)
-                        .child(section_label(t, title))
+                        .child(section_label(t, &title))
                         .child(
                             div()
                                 .text_size(px(layout::chrome(layout::TEXT_SM)))
@@ -2797,11 +2808,14 @@ impl Workspace {
                         .children(
                             match stop {
                                 Stop::Confirm(kind) if kind.suppressible() => {
-                                    Some(format!("Don't ask again for {} on {name}", kind.label()))
+                                    Some(crate::i18n::t_replace(
+                                        "dialog.pending.dont_ask_kind",
+                                        &[("{kind}", kind.label()), ("{name}", &name)],
+                                    ))
                                 }
-                                Stop::RunOnce if own_run => Some(
-                                    "Run statements dbdelve can't parse without asking".to_string(),
-                                ),
+                                Stop::RunOnce if own_run => {
+                                    Some(crate::i18n::t("dialog.pending.dont_ask_unreadable"))
+                                }
                                 _ => None,
                             }
                             .map(|label| {
@@ -2833,7 +2847,7 @@ impl Workspace {
                                         1,
                                         button(
                                             "cancel-pending-run",
-                                            "Cancel",
+                                            crate::i18n::t("dialog.pending.cancel"),
                                             Tone::Quiet,
                                             Control::Standard,
                                             t,

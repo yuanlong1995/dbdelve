@@ -237,7 +237,7 @@ impl Workspace {
         &self,
         t: Theme,
         cx: &mut Context<Self>,
-    ) -> Option<gpui::Div> {
+    ) -> Option<AnyElement> {
         let (line, reveal) = match self.queries_notice.as_ref()? {
             QueriesNotice::Offer => {
                 let line = match self.saved_query_count() {
@@ -264,58 +264,61 @@ impl Workspace {
                 .debug_selector(move || id.to_string())
         };
         let dismiss = if offer { "Not Now" } else { "Dismiss" };
-        Some(
-            div()
-                .flex_shrink_0()
-                .w_full()
-                .px(px(layout::SPACE_MD))
-                .py(px(layout::SPACE_SM))
-                // The accent, not the chrome the cleanup notice wears: in
-                // chrome this line went unseen.
-                .bg(t.accent.alpha(layout::ACCENT_WASH))
-                .border_b_1()
-                .border_color(t.accent.alpha(layout::ACCENT_EDGE))
-                .flex()
-                .flex_wrap()
-                .items_center()
-                .gap(px(layout::SPACE_SM))
-                .text_size(px(layout::chrome(layout::TEXT_SM)))
-                .child(
-                    icon(icon::SAVED_QUERY)
-                        .size(px(layout::chrome(layout::ICON_SIZE)))
-                        .text_color(t.accent),
-                )
-                .child(
-                    div()
-                        .debug_selector(|| "queries-notice".into())
-                        .font_weight(FontWeight::MEDIUM)
-                        .text_color(t.text)
-                        .child(line),
-                )
-                .when(offer, |row| {
-                    row.child(
-                        ui::accent_button(
-                            "queries-notice-move",
-                            "Move to Folder…",
-                            Control::Compact,
-                            t,
-                            cx,
-                        )
-                        .debug_selector(|| "queries-notice-move".into())
-                        .on_click(cx.listener(
-                            |workspace, _, window, cx| workspace.pick_queries_folder(window, cx),
-                        )),
+        let row = div()
+            .flex_shrink_0()
+            .w_full()
+            .px(px(layout::SPACE_MD))
+            .py(px(layout::SPACE_SM))
+            // The accent, not the chrome the cleanup notice wears: in
+            // chrome this line went unseen.
+            .bg(t.accent.alpha(layout::ACCENT_WASH))
+            .border_b_1()
+            .border_color(t.accent.alpha(layout::ACCENT_EDGE))
+            .flex()
+            .flex_wrap()
+            .items_center()
+            .gap(px(layout::SPACE_SM))
+            .text_size(px(layout::chrome(layout::TEXT_SM)))
+            .child(
+                icon(icon::SAVED_QUERY)
+                    .size(px(layout::chrome(layout::ICON_SIZE)))
+                    .text_color(t.accent),
+            )
+            .child(
+                div()
+                    .debug_selector(|| "queries-notice".into())
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_color(t.text)
+                    .child(line),
+            )
+            .when(offer, |row| {
+                row.child(
+                    ui::accent_button(
+                        "queries-notice-move",
+                        "Move to Folder…",
+                        Control::Compact,
+                        t,
+                        cx,
                     )
-                })
-                .child(
-                    quiet("queries-notice-reveal", "Reveal")
-                        .on_click(move |_, _, cx| cx.reveal_path(&reveal)),
+                    .debug_selector(|| "queries-notice-move".into())
+                    .on_click(cx.listener(|workspace, _, window, cx| {
+                        workspace.pick_queries_folder(window, cx)
+                    })),
                 )
-                .child(
-                    quiet("queries-notice-dismiss", dismiss).on_click(cx.listener(
-                        |workspace, _, window, cx| workspace.dismiss_queries_notice(window, cx),
-                    )),
-                ),
-        )
+            })
+            .child(
+                quiet("queries-notice-reveal", "Reveal")
+                    .on_click(move |_, _, cx| cx.reveal_path(&reveal)),
+            )
+            .child(
+                quiet("queries-notice-dismiss", dismiss).on_click(cx.listener(
+                    |workspace, _, window, cx| workspace.dismiss_queries_notice(window, cx),
+                )),
+            );
+        Some(crate::theme::motion::fade_in(
+            row,
+            "queries-notice-fade",
+            !cx.reduce_motion(),
+        ))
     }
 }

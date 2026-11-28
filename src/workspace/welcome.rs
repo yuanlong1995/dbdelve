@@ -413,13 +413,14 @@ impl Workspace {
                     .child(self.render_welcome_rows(card_theme, cx)),
             )
             .children(self.welcome_notice.clone().map(|message| {
-                div()
+                let row = div()
                     .flex_shrink_0()
                     .max_w(px(width))
                     .mt(px(layout::SPACE_MD))
                     .text_size(px(layout::chrome(layout::TEXT_SM)))
                     .text_color(t.text_muted)
-                    .child(message)
+                    .child(message.clone());
+                theme::motion::fade_in(row, message, !cx.reduce_motion())
             }));
 
         div()

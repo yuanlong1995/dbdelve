@@ -158,6 +158,9 @@ impl SettingRow {
     }
 
     fn title_label(&self) -> String {
+        if let SettingId::Keybinding(id) = self.id {
+            return crate::i18n::t(&format!("action.{id}"));
+        }
         if self.localized {
             crate::i18n::t(self.title)
         } else {
@@ -487,11 +490,13 @@ fn setting_rows() -> Vec<SettingRow> {
                     id: SettingId::Keybinding(spec.id),
                     tab: SettingsTab::Keyboard,
                     group,
+                    // English fallback; [`SettingRow::title_label`] prefers
+                    // `action.{id}` when this is a keybinding row.
                     title: spec.label,
                     description: None,
                     keywords: &[],
                     // Known groups use i18n keys; an unknown context string is
-                    // shown as itself.
+                    // shown as itself. Action titles always go through t().
                     localized: group.starts_with("settings.group."),
                 }),
         );
@@ -554,6 +559,8 @@ pub(crate) fn filter_settings(
         if let SettingId::Keybinding(id) = row.id
             && let Some(spec) = keybinding(id)
         {
+            fields.push(crate::i18n::english(&format!("action.{id}")));
+            fields.push(spec.label.to_string());
             for chord in keybindings::chords_for(spec, overrides) {
                 fields.push(keycap_text(chord));
                 fields.push(chord.replace("secondary", SECONDARY_KEY));
@@ -665,7 +672,7 @@ pub(crate) fn render_settings_panel(
 
     // Inset from the window's edges rather than flush with them, so it reads
     // as a sheet set down beside the workspace rather than a column of it.
-    div()
+    let sheet = div()
         .flex_shrink_0()
         .w(px(layout::SETTINGS_PANEL_WIDTH + layout::SPACE_SM))
         .max_w(relative(layout::SETTINGS_PANEL_MAX_SHARE))
@@ -719,8 +726,8 @@ pub(crate) fn render_settings_panel(
                                 .child(body),
                         ),
                 ),
-        )
-        .into_any_element()
+        );
+    crate::theme::motion::settle_in(sheet, "settings-sheet", !cx.reduce_motion())
 }
 
 fn render_header(workspace: &Workspace, t: Theme, cx: &mut Context<Workspace>) -> impl IntoElement {
@@ -1355,7 +1362,7 @@ fn render_keybinding(
         return div()
             .text_size(px(layout::chrome(layout::TEXT_SM)))
             .text_color(t.accent)
-            .child("Press any key… (Esc to cancel)")
+            .child(crate::i18n::t("settings.keybinding.press_any_key"))
             .into_any_element();
     }
     let overrides = &workspace.settings.custom_keybindings;
@@ -1364,7 +1371,7 @@ fn render_keybinding(
         div()
             .text_size(px(layout::chrome(layout::TEXT_SM)))
             .text_color(t.text_faint)
-            .child("Unbound")
+            .child(crate::i18n::t("settings.keybinding.unbound"))
     } else {
         div()
             .flex()

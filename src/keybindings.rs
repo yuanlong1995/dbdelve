@@ -59,6 +59,8 @@ pub(crate) struct KeybindingSpec {
     /// Stable storage key. Never shown; changing it would orphan anyone's
     /// override, so treat it as append-only.
     pub(crate) id: &'static str,
+    /// English label kept for conflict checks and bilingual settings search.
+    /// Surfaces that show a name call [`Self::localized_label`].
     pub(crate) label: &'static str,
     /// `None` means global. Scoped bindings can still share a focus path --
     /// see [`contexts_overlap`].
@@ -70,6 +72,18 @@ pub(crate) struct KeybindingSpec {
     /// Platform-specific actions stay out of the keymap and Settings on other
     /// platforms.
     pub(crate) macos_only: bool,
+}
+
+impl KeybindingSpec {
+    /// i18n key `action.{id}` for this binding's display name.
+    pub(crate) fn label_key(&self) -> String {
+        format!("action.{}", self.id)
+    }
+
+    /// Display name in the active UI language.
+    pub(crate) fn localized_label(&self) -> String {
+        crate::i18n::t(&self.label_key())
+    }
 }
 
 /// Whether `key` is a modifier held on its own. GPUI reports one as a

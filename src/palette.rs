@@ -3682,7 +3682,12 @@ fn appearance_items(overrides: &HashMap<String, String>) -> Vec<Item> {
         ));
     }
     items.push(with_chord(
-        command("Settings", icon::SETTINGS, Command::OpenSettings, WINDOW),
+        command(
+            &crate::i18n::t("palette.cmd.settings"),
+            icon::SETTINGS,
+            Command::OpenSettings,
+            WINDOW,
+        ),
         "open_settings",
         overrides,
     ));
@@ -3746,13 +3751,18 @@ fn command_items(workspace: &Workspace, profile: &Profile, cx: &App) -> Vec<Item
     let bound = |item: Item, id: &str| with_chord(item, id, overrides);
     let runnable = session.editor(session.active).is_some();
     let mut items = vec![bound(
-        command("New query", icon::SCRATCH_QUERY, Command::NewQuery, QUERY),
+        command(
+            &crate::i18n::t("palette.cmd.new_query"),
+            icon::SCRATCH_QUERY,
+            Command::NewQuery,
+            QUERY,
+        ),
         "new_query",
     )];
     if profile.config.engine().syntax() == Syntax::Sql {
         items.push(bound(
             command(
-                "Open SQL file…",
+                &crate::i18n::t("palette.cmd.open_sql"),
                 icon::SCRATCH_QUERY,
                 Command::OpenSqlFiles,
                 QUERY,
@@ -3763,7 +3773,12 @@ fn command_items(workspace: &Workspace, profile: &Profile, cx: &App) -> Vec<Item
 
     if runnable {
         items.push(bound(
-            command("Run query", icon::RUN, Command::RunQuery, QUERY),
+            command(
+                &crate::i18n::t("palette.cmd.run_query"),
+                icon::RUN,
+                Command::RunQuery,
+                QUERY,
+            ),
             "run_query",
         ));
         // Offered only in the modes this engine has: SQLite cannot report what
@@ -3784,15 +3799,30 @@ fn command_items(workspace: &Workspace, profile: &Profile, cx: &App) -> Vec<Item
                 }),
         );
         items.push(bound(
-            command("Format query", icon::STRUCTURE, Command::FormatQuery, QUERY),
+            command(
+                &crate::i18n::t("palette.cmd.format_query"),
+                icon::STRUCTURE,
+                Command::FormatQuery,
+                QUERY,
+            ),
             "format_query",
         ));
         if let Some(tab) = session.active_query_tab()
             && tab.flips_to_plan()
         {
             items.push(match tab.plan_shown().is_some() {
-                true => command("Show data", icon::TABLE, Command::ShowPlan(false), QUERY),
-                false => command("Show plan", icon::PLAN, Command::ShowPlan(true), QUERY),
+                true => command(
+                    &crate::i18n::t("palette.cmd.show_data"),
+                    icon::TABLE,
+                    Command::ShowPlan(false),
+                    QUERY,
+                ),
+                false => command(
+                    &crate::i18n::t("palette.cmd.show_plan"),
+                    icon::PLAN,
+                    Command::ShowPlan(true),
+                    QUERY,
+                ),
             });
         }
         if session
@@ -3800,16 +3830,31 @@ fn command_items(workspace: &Workspace, profile: &Profile, cx: &App) -> Vec<Item
             .is_some_and(|tab| tab.plan_shown().is_some())
         {
             items.push(bound(
-                command("Copy plan", icon::COPY, Command::CopyPlan, QUERY),
+                command(
+                    &crate::i18n::t("palette.cmd.copy_plan"),
+                    icon::COPY,
+                    Command::CopyPlan,
+                    QUERY,
+                ),
                 "copy_plan",
             ));
         }
         items.push(bound(
-            command("Save", icon::SAVE, Command::SaveQuery, QUERY),
+            command(
+                &crate::i18n::t("palette.cmd.save"),
+                icon::SAVE,
+                Command::SaveQuery,
+                QUERY,
+            ),
             "save_query",
         ));
         items.push(bound(
-            command("Save as…", icon::SAVE, Command::SaveQueryAs, QUERY),
+            command(
+                &crate::i18n::t("palette.cmd.save_as"),
+                icon::SAVE,
+                Command::SaveQueryAs,
+                QUERY,
+            ),
             "save_query_as",
         ));
     }
@@ -3826,7 +3871,12 @@ fn command_items(workspace: &Workspace, profile: &Profile, cx: &App) -> Vec<Item
     });
     if session.running(session.active) || counting {
         items.push(bound(
-            command("Cancel query", icon::CLOSE, Command::CancelQuery, QUERY),
+            command(
+                &crate::i18n::t("palette.cmd.cancel_query"),
+                icon::CLOSE,
+                Command::CancelQuery,
+                QUERY,
+            ),
             "cancel_query",
         ));
     }
@@ -3836,7 +3886,7 @@ fn command_items(workspace: &Workspace, profile: &Profile, cx: &App) -> Vec<Item
     // Not gated on a query tab: a saved query need not be open to be deleted.
     if !session.saved_queries.is_empty() {
         items.push(command(
-            "Delete saved query…",
+            &crate::i18n::t("palette.cmd.delete_saved_query"),
             icon::DELETE,
             Command::PickQueryToDelete,
             QUERY,
@@ -3847,7 +3897,7 @@ fn command_items(workspace: &Workspace, profile: &Profile, cx: &App) -> Vec<Item
     // it forward, which is where the statement is going anyway.
     if !session.history.is_empty() {
         items.push(command(
-            "Query history…",
+            &crate::i18n::t("palette.cmd.query_history"),
             icon::HISTORY,
             Command::QueryHistory,
             QUERY,
@@ -3901,7 +3951,12 @@ fn command_items(workspace: &Workspace, profile: &Profile, cx: &App) -> Vec<Item
         } = &tab.body
         {
             items.push(bound(
-                command("Show data", icon::TABLE, Command::ShowStructure(false), TAB),
+                command(
+                    &crate::i18n::t("palette.cmd.show_data"),
+                    icon::TABLE,
+                    Command::ShowStructure(false),
+                    TAB,
+                ),
                 "toggle_structure",
             ));
             // The chips above the structure, less the one already showing.
@@ -3998,7 +4053,12 @@ fn command_items(workspace: &Workspace, profile: &Profile, cx: &App) -> Vec<Item
             // With no bar yet, Filter rows… adds the first.
             if !filters.is_empty() {
                 items.push(bound(
-                    command("Add filter", icon::PLUS, Command::AddFilter, ROWS),
+                    command(
+                        &crate::i18n::t("palette.cmd.add_filter"),
+                        icon::PLUS,
+                        Command::AddFilter,
+                        ROWS,
+                    ),
                     "add_filter",
                 ));
                 items.push(bound(
@@ -4021,7 +4081,12 @@ fn command_items(workspace: &Workspace, profile: &Profile, cx: &App) -> Vec<Item
                 ));
             }
             if tab.takes_inserts(profile.config.target()) {
-                items.push(command("Insert…", icon::PLUS, Command::NewRow, ROWS));
+                items.push(command(
+                    &crate::i18n::t("palette.cmd.insert"),
+                    icon::PLUS,
+                    Command::NewRow,
+                    ROWS,
+                ));
             }
             if tab.takes_imports(profile.config.target()) {
                 items.push(command(
@@ -4102,7 +4167,12 @@ fn command_items(workspace: &Workspace, profile: &Profile, cx: &App) -> Vec<Item
             );
         }
         items.push(bound(
-            command("Close tab", icon::CLOSE, Command::CloseObject(tab.id), TAB),
+            command(
+                &crate::i18n::t("palette.cmd.close_tab"),
+                icon::CLOSE,
+                Command::CloseObject(tab.id),
+                TAB,
+            ),
             "close_tab",
         ));
     }
@@ -4177,8 +4247,13 @@ fn command_items(workspace: &Workspace, profile: &Profile, cx: &App) -> Vec<Item
 
     if let Some((_, limit)) = row_limit_target(session) {
         items.push(
-            command("Set row limit…", icon::TABLE, Command::PickRowLimit, ROWS)
-                .hint(limit.map_or_else(|| "No limit".to_string(), rows_label)),
+            command(
+                &crate::i18n::t("palette.cmd.set_row_limit"),
+                icon::TABLE,
+                Command::PickRowLimit,
+                ROWS,
+            )
+            .hint(limit.map_or_else(|| "No limit".to_string(), rows_label)),
         );
     }
 
@@ -4306,7 +4381,12 @@ fn command_items(workspace: &Workspace, profile: &Profile, cx: &App) -> Vec<Item
 
     if workspace.has_active_cell(cx) {
         items.push(bound(
-            command("Copy row", icon::COPY, Command::CopyRow, RESULTS),
+            command(
+                &crate::i18n::t("palette.cmd.copy_row"),
+                icon::COPY,
+                Command::CopyRow,
+                RESULTS,
+            ),
             "copy_row",
         ));
     }
@@ -4457,7 +4537,12 @@ fn command_items(workspace: &Workspace, profile: &Profile, cx: &App) -> Vec<Item
     // Only where the ring is on a cell that can actually take one.
     if workspace.has_editable_cell(cx) {
         items.push(bound(
-            command("Set cell to NULL", icon::RENAME, Command::SetNull, CELL),
+            command(
+                &crate::i18n::t("palette.cmd.set_null"),
+                icon::RENAME,
+                Command::SetNull,
+                CELL,
+            ),
             "set_null",
         ));
         items.push(command(
@@ -4756,7 +4841,12 @@ fn command_items(workspace: &Workspace, profile: &Profile, cx: &App) -> Vec<Item
     items.extend(workspace.update.iter().flat_map(update_items));
     if !profile.session.strip_tabs().is_empty() {
         items.push(bound(
-            command("Close all tabs", icon::CLOSE, Command::CloseAllTabs, TAB),
+            command(
+                &crate::i18n::t("palette.cmd.close_all_tabs"),
+                icon::CLOSE,
+                Command::CloseAllTabs,
+                TAB,
+            ),
             "close_all_tabs",
         ));
     }
@@ -4764,7 +4854,7 @@ fn command_items(workspace: &Workspace, profile: &Profile, cx: &App) -> Vec<Item
     // session, which does not know whether the column is folded.
     items.push(bound(
         command(
-            "Toggle sidebar",
+            &crate::i18n::t("palette.cmd.toggle_sidebar"),
             icon::SIDEBAR,
             Command::ToggleSidebar,
             WINDOW,
@@ -4773,7 +4863,7 @@ fn command_items(workspace: &Workspace, profile: &Profile, cx: &App) -> Vec<Item
     ));
     items.push(bound(
         command(
-            "Focus sidebar",
+            &crate::i18n::t("palette.cmd.focus_sidebar"),
             icon::SIDEBAR,
             Command::FocusSidebar,
             WINDOW,
@@ -4783,7 +4873,7 @@ fn command_items(workspace: &Workspace, profile: &Profile, cx: &App) -> Vec<Item
     if matches!(&profile.catalog, CatalogState::Loaded(catalog, _) if !catalog.schemas.is_empty()) {
         items.push(bound(
             command(
-                "Expand all schemas",
+                &crate::i18n::t("palette.cmd.expand_schemas"),
                 icon::EXPAND_ALL,
                 Command::ExpandAllSchemas,
                 WINDOW,
@@ -4792,7 +4882,7 @@ fn command_items(workspace: &Workspace, profile: &Profile, cx: &App) -> Vec<Item
         ));
         items.push(bound(
             command(
-                "Collapse all schemas",
+                &crate::i18n::t("palette.cmd.collapse_schemas"),
                 icon::COLLAPSE_ALL,
                 Command::CollapseAllSchemas,
                 WINDOW,
@@ -4803,7 +4893,7 @@ fn command_items(workspace: &Workspace, profile: &Profile, cx: &App) -> Vec<Item
     if session.active_results().is_some() || session.active_object().is_some() {
         items.push(bound(
             command(
-                "Focus results",
+                &crate::i18n::t("palette.cmd.focus_results"),
                 icon::ROW_PANEL,
                 Command::ToggleResultsFocus,
                 WINDOW,
@@ -4814,7 +4904,7 @@ fn command_items(workspace: &Workspace, profile: &Profile, cx: &App) -> Vec<Item
     if matches!(session.active, Tab::Query(_)) {
         items.push(bound(
             command(
-                "Toggle results",
+                &crate::i18n::t("palette.cmd.toggle_results"),
                 icon::RESULTS,
                 Command::ToggleResults,
                 WINDOW,
@@ -4824,7 +4914,7 @@ fn command_items(workspace: &Workspace, profile: &Profile, cx: &App) -> Vec<Item
     }
     items.push(bound(
         command(
-            "Toggle row panel",
+            &crate::i18n::t("palette.cmd.toggle_row_panel"),
             icon::ROW_PANEL,
             Command::ToggleRowPanel,
             WINDOW,
@@ -4833,7 +4923,7 @@ fn command_items(workspace: &Workspace, profile: &Profile, cx: &App) -> Vec<Item
     ));
     items.push(bound(
         command(
-            "Toggle row panel edit mode",
+            &crate::i18n::t("palette.cmd.toggle_row_edit"),
             icon::EDIT,
             Command::ToggleRowEdit,
             WINDOW,
@@ -4843,7 +4933,7 @@ fn command_items(workspace: &Workspace, profile: &Profile, cx: &App) -> Vec<Item
     if matches!(session.active, Tab::Query(_)) {
         items.push(bound(
             command(
-                "Reset editor zoom",
+                &crate::i18n::t("palette.cmd.reset_zoom"),
                 icon::SEARCH,
                 Command::ResetEditorZoom,
                 WINDOW,

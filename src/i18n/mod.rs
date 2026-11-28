@@ -182,6 +182,23 @@ mod tests {
     }
 
     #[test]
+    fn every_keybinding_has_an_action_string() {
+        for spec in crate::keybindings::REGISTRY {
+            let key = format!("action.{}", spec.id);
+            assert_eq!(
+                en_catalog().get(&key).map(String::as_str),
+                Some(spec.label),
+                "English action label drift for {}",
+                spec.id
+            );
+            assert!(
+                zh_catalog().contains_key(&key),
+                "missing zh-CN action key: {key}"
+            );
+        }
+    }
+
+    #[test]
     fn slug_round_trips() {
         for preference in LanguagePreference::ALL {
             assert_eq!(
