@@ -6,7 +6,9 @@
 use std::path::Path;
 use std::time::Duration;
 
-use gpui::{Animation, AnimationExt, Div, PathPromptOptions, StyledText, ease_out_quint};
+use gpui::{
+    Animation, AnimationExt, Div, PathPromptOptions, SharedString, StyledText, ease_out_quint,
+};
 use gpui_component::button::Button;
 use gpui_component::checkbox::Checkbox;
 use gpui_component::input::Textarea;
@@ -252,8 +254,16 @@ impl Workspace {
                     .into_any_element(),
             );
         }
-        connection
-            .push(field_row("name", "Name", &form.name, bare(&form.name), t).into_any_element());
+        connection.push(
+            field_row(
+                "name",
+                crate::i18n::t("form.field.name"),
+                &form.name,
+                bare(&form.name),
+                t,
+            )
+            .into_any_element(),
+        );
         match fields {
             // An engine that is a file has no host, no credentials and no
             // transport, so those fields are absent rather than present and
@@ -262,7 +272,7 @@ impl Workspace {
             Fields::File => connection.push(
                 field_row(
                     "path",
-                    "Database file",
+                    crate::i18n::t("form.field.database_file"),
                     &form.path,
                     mono_field(&form.path),
                     t,
@@ -274,16 +284,21 @@ impl Workspace {
             // so there is no choice to show. No password either; the key
             // file is the credential.
             Fields::Account => {
-                for (id, label, input, monospace) in [
-                    ("account", "Account", &form.account, false),
-                    ("user", "User", &form.user, false),
-                    ("private-key", "Private key file", &form.private_key, true),
-                    ("database", "Database", &form.database, false),
-                    ("warehouse", "Warehouse", &form.warehouse, false),
-                    ("role", "Role", &form.role, false),
+                for (id, key, input, monospace) in [
+                    ("account", "form.field.account", &form.account, false),
+                    ("user", "form.field.user", &form.user, false),
+                    (
+                        "private-key",
+                        "form.field.private_key",
+                        &form.private_key,
+                        true,
+                    ),
+                    ("database", "form.field.database", &form.database, false),
+                    ("warehouse", "form.field.warehouse", &form.warehouse, false),
+                    ("role", "form.field.role", &form.role, false),
                     // Last, because it is nearly always blank: the account
                     // names its own host.
-                    ("host", "Host", &form.host, false),
+                    ("host", "form.field.host", &form.host, false),
                 ] {
                     let control = if monospace {
                         mono_field(input)
@@ -291,7 +306,7 @@ impl Workspace {
                         bare(input)
                     };
                     connection.push(
-                        field_row(id, label, input, control, t)
+                        field_row(id, crate::i18n::t(key), input, control, t)
                             .when(id == "private-key", |row| {
                                 row.child(browse_button("browse-private-key", input, t, cx))
                             })
@@ -304,21 +319,28 @@ impl Workspace {
                 // own.
                 let srv = form.srv && form.engine.resolves_srv();
                 connection.push(
-                    field_row("host", "Host", &form.host, bare(&form.host), t)
-                        .when(!srv, |row| row.child(port_field(&form.port, t)))
-                        .into_any_element(),
+                    field_row(
+                        "host",
+                        crate::i18n::t("form.field.host"),
+                        &form.host,
+                        bare(&form.host),
+                        t,
+                    )
+                    .when(!srv, |row| row.child(port_field(&form.port, t)))
+                    .into_any_element(),
                 );
                 if form.engine.resolves_srv() {
                     connection.push(
                         ui::option_row(
-                            "SRV host",
-                            Some("The host is a DNS name whose records list the servers (mongodb+srv).".into()),
+                            crate::i18n::t("form.srv_host"),
+                            Some(crate::i18n::t("form.srv_host.description").into()),
                             ui::switch("srv-host", form.srv, t).on_click(cx.listener(
                                 |workspace, _, window, cx| {
                                     if let Some(form) = &mut workspace.form {
                                         form.srv = !form.srv;
                                         // The port going takes the focus with it.
-                                        if form.srv && form.port.focus_handle(cx).is_focused(window) {
+                                        if form.srv && form.port.focus_handle(cx).is_focused(window)
+                                        {
                                             form.needs_focus = Some(form.host.clone());
                                         }
                                         form.test = None;
@@ -341,13 +363,25 @@ impl Workspace {
                     [
                         field_row(
                             "database",
-                            "Database",
+                            crate::i18n::t("form.field.database"),
                             &form.database,
                             bare(&form.database),
                             t,
                         ),
-                        field_row("user", "User", &form.user, bare(&form.user), t),
-                        field_row("password", "Password", &form.password, password_input, t),
+                        field_row(
+                            "user",
+                            crate::i18n::t("form.field.user"),
+                            &form.user,
+                            bare(&form.user),
+                            t,
+                        ),
+                        field_row(
+                            "password",
+                            crate::i18n::t("form.field.password"),
+                            &form.password,
+                            password_input,
+                            t,
+                        ),
                     ]
                     .map(IntoElement::into_any_element),
                 );
@@ -357,7 +391,7 @@ impl Workspace {
                     connection.push(
                         field_row(
                             "password-command",
-                            "Password command",
+                            crate::i18n::t("form.field.password_command"),
                             &form.password_command,
                             mono_field(&form.password_command),
                             t,
@@ -366,12 +400,8 @@ impl Workspace {
                     );
                     connection.push(
                         ui::option_row(
-                            "Expires after",
-                            Some(
-                                "How long the command's password is reused for. 0 runs it \
-                                 at every login."
-                                    .into(),
-                            ),
+                            crate::i18n::t("form.field.expires_after"),
+                            Some(crate::i18n::t("form.expires_after.description").into()),
                             seconds_field(&form.password_expires, t),
                             t,
                         )
@@ -380,15 +410,21 @@ impl Workspace {
                 }
                 if form.engine.takes_service() {
                     connection.push(
-                        field_row("service", "Service", &form.service, bare(&form.service), t)
-                            .into_any_element(),
+                        field_row(
+                            "service",
+                            crate::i18n::t("form.field.service"),
+                            &form.service,
+                            bare(&form.service),
+                            t,
+                        )
+                        .into_any_element(),
                     );
                 }
                 if form.engine.takes_options() {
                     connection.push(
                         field_row(
                             "options",
-                            "Options",
+                            crate::i18n::t("form.field.options"),
                             &form.options,
                             mono_field(&form.options),
                             t,
@@ -403,7 +439,7 @@ impl Workspace {
                 connection.push(
                     field_row(
                         "connection",
-                        "Connection",
+                        crate::i18n::t("form.field.connection"),
                         &form.connection,
                         mono_field(&form.connection),
                         t,
@@ -429,10 +465,16 @@ impl Workspace {
                 }
                 connection.extend(
                     [
-                        field_row("user", "User", &form.user, bare(&form.user), t),
+                        field_row(
+                            "user",
+                            crate::i18n::t("form.field.user"),
+                            &form.user,
+                            bare(&form.user),
+                            t,
+                        ),
                         field_row(
                             "password",
-                            "Password",
+                            crate::i18n::t("form.field.password"),
                             &form.password,
                             bare(&form.password).mask_toggle(),
                             t,
@@ -442,12 +484,8 @@ impl Workspace {
                 );
                 connection.push(
                     ui::option_row(
-                        "SQL dialect",
-                        Some(
-                            "How DBDelve writes SQL for this connection: quoting, paging and the \
-                             Read-only hold."
-                                .into(),
-                        ),
+                        crate::i18n::t("form.field.sql_dialect"),
+                        Some(crate::i18n::t("form.sql_dialect.description").into()),
                         self.dialect_dropdown(cx),
                         t,
                     )
@@ -461,7 +499,7 @@ impl Workspace {
         if fields == Fields::Server {
             security.push(
                 ui::option_row(
-                    "Encryption",
+                    crate::i18n::t("form.field.encryption"),
                     // Five words do not say which ones check who answered,
                     // and that is the whole difference between them.
                     Some(form.encryption_explanation(cx).into()),
@@ -478,7 +516,7 @@ impl Workspace {
                 security.push(
                     field_row(
                         "root-certificate",
-                        "Root certificate",
+                        crate::i18n::t("form.field.root_certificate"),
                         &form.root_certificate,
                         mono_field(&form.root_certificate),
                         t,
@@ -500,15 +538,13 @@ impl Workspace {
             // read as this machine's view of the network.
             let socket = form.target().reaches_socket_over_ssh();
             let hint = if form.ssm {
-                "Connect through an AWS managed instance. Database host and port are as that \
-                 instance sees them. AWS credentials come from the CLI; sign in first when using SSO."
+                crate::i18n::t("form.tunnel.hint.ssm")
             } else if form.ssh {
-                "Connect through an SSH host. Database host and port are as the SSH host sees \
-                 them; localhost refers to the SSH host itself."
+                crate::i18n::t("form.tunnel.hint.ssh")
             } else {
-                "Connect directly to the database."
+                crate::i18n::t("form.tunnel.hint.none")
             };
-            let help = |text: &'static str| {
+            let help = |text: String| {
                 div()
                     .px(px(layout::SPACE_LG))
                     .pb(px(layout::SPACE_MD))
@@ -523,45 +559,49 @@ impl Workspace {
             } else {
                 0
             };
-            let choices = ["None", "SSH", "AWS SSM"]
-                .into_iter()
-                .enumerate()
-                .filter(|(index, _)| *index != 2 || form.target().takes_ssm_tunnel())
-                .map(|(index, label)| {
-                    ui::segmented_choice(("tunnel-kind", index), label, selected == index, true, t)
-                        .debug_selector(move || {
-                            if index == 1 {
-                                "ssh-tunnel".into()
-                            } else {
-                                format!("tunnel-kind-{index}")
-                            }
-                        })
-                        .on_click(cx.listener(move |workspace, _, _, cx| {
-                            if let Some(form) = &mut workspace.form {
-                                form.ssh = index == 1;
-                                form.ssm = index == 2;
-                                form.test = None;
-                                form.needs_focus = Some(match index {
-                                    1 => form.ssh_host.clone(),
-                                    2 => form.ssm_target.clone(),
-                                    _ => {
-                                        if form.target().fields() == Fields::Server {
-                                            form.password.clone()
-                                        } else {
-                                            form.connection.clone()
-                                        }
+            let choices = [
+                crate::i18n::t("form.tunnel.none"),
+                crate::i18n::t("form.tunnel.ssh"),
+                crate::i18n::t("form.tunnel.ssm"),
+            ]
+            .into_iter()
+            .enumerate()
+            .filter(|(index, _)| *index != 2 || form.target().takes_ssm_tunnel())
+            .map(|(index, label)| {
+                ui::segmented_choice(("tunnel-kind", index), label, selected == index, true, t)
+                    .debug_selector(move || {
+                        if index == 1 {
+                            "ssh-tunnel".into()
+                        } else {
+                            format!("tunnel-kind-{index}")
+                        }
+                    })
+                    .on_click(cx.listener(move |workspace, _, _, cx| {
+                        if let Some(form) = &mut workspace.form {
+                            form.ssh = index == 1;
+                            form.ssm = index == 2;
+                            form.test = None;
+                            form.needs_focus = Some(match index {
+                                1 => form.ssh_host.clone(),
+                                2 => form.ssm_target.clone(),
+                                _ => {
+                                    if form.target().fields() == Fields::Server {
+                                        form.password.clone()
+                                    } else {
+                                        form.connection.clone()
                                     }
-                                });
-                                cx.notify();
-                            }
-                        }))
-                });
+                                }
+                            });
+                            cx.notify();
+                        }
+                    }))
+            });
             security.push(
                 div()
                     .flex()
                     .flex_col()
                     .child(ui::option_row(
-                        "Tunnel",
+                        crate::i18n::t("form.field.tunnel"),
                         None,
                         ui::segmented(t).children(choices),
                         t,
@@ -578,17 +618,18 @@ impl Workspace {
                     });
                 }
                 security.push(self.render_ssm_setup(t, cx).into_any_element());
-                for (index, (id, label, input)) in [
-                    ("ssm-target", "Target instance", &form.ssm_target),
-                    ("ssm-profile", "AWS profile", &form.ssm_profile),
-                    ("ssm-region", "AWS region", &form.ssm_region),
+                for (index, (id, key, input)) in [
+                    ("ssm-target", "form.field.ssm_target", &form.ssm_target),
+                    ("ssm-profile", "form.field.ssm_profile", &form.ssm_profile),
+                    ("ssm-region", "form.field.ssm_region", &form.ssm_region),
                 ]
                 .into_iter()
                 .enumerate()
                 {
-                    let row = nested_field_row(0.0, id, label, input, bare(input), t);
+                    let row = nested_field_row(0.0, id, crate::i18n::t(key), input, bare(input), t);
                     security.push(revealed(row, "ssm-reveal", index, !cx.reduce_motion()));
                 }
+                let advanced = crate::i18n::t("form.advanced");
                 security.push(
                     div()
                         .flex()
@@ -598,9 +639,9 @@ impl Workspace {
                             button(
                                 "ssm-advanced",
                                 if form.ssm_advanced {
-                                    "▾ Advanced"
+                                    format!("▾ {advanced}")
                                 } else {
-                                    "▸ Advanced"
+                                    format!("▸ {advanced}")
                                 },
                                 Tone::Quiet,
                                 Control::Compact,
@@ -623,9 +664,9 @@ impl Workspace {
                         .into_any_element(),
                 );
                 if form.ssm_advanced {
-                    for (index, (id, label, input)) in [
-                        ("ssm-aws-cli", "AWS CLI path", &form.ssm_aws_cli),
-                        ("ssm-plugin", "Plugin path", &form.ssm_plugin),
+                    for (index, (id, key, input)) in [
+                        ("ssm-aws-cli", "form.field.ssm_aws_cli", &form.ssm_aws_cli),
+                        ("ssm-plugin", "form.field.ssm_plugin", &form.ssm_plugin),
                     ]
                     .into_iter()
                     .enumerate()
@@ -637,18 +678,25 @@ impl Workspace {
                         let row = div()
                             .debug_selector(move || format!("ssm-executable-{index}"))
                             .child(
-                                nested_field_row(0.0, id, label, input, bare(input), t)
-                                    .min_h(px(layout::chrome(layout::CONTROL_HEIGHT)))
-                                    .child(browse_button(
-                                        if index == 0 {
-                                            "browse-aws-cli"
-                                        } else {
-                                            "browse-ssm-plugin"
-                                        },
-                                        input,
-                                        t,
-                                        cx,
-                                    )),
+                                nested_field_row(
+                                    0.0,
+                                    id,
+                                    crate::i18n::t(key),
+                                    input,
+                                    bare(input),
+                                    t,
+                                )
+                                .min_h(px(layout::chrome(layout::CONTROL_HEIGHT)))
+                                .child(browse_button(
+                                    if index == 0 {
+                                        "browse-aws-cli"
+                                    } else {
+                                        "browse-ssm-plugin"
+                                    },
+                                    input,
+                                    t,
+                                    cx,
+                                )),
                             );
                         use crate::db::ssm::dependencies::Status;
                         let detail = match found {
@@ -677,24 +725,41 @@ impl Workspace {
                         );
                         security.push(row.into_any_element());
                     }
-                    security.push(help("Paths are optional. Leave blank to use PATH. After installing, choose the executable here if the desktop app cannot find it.").pt(px(layout::SPACE_MD)).into_any_element());
+                    security.push(
+                        help(
+                            "Paths are optional. Leave blank to use PATH. After installing, choose the executable here if the desktop app cannot find it."
+                                .into(),
+                        )
+                        .pt(px(layout::SPACE_MD))
+                        .into_any_element(),
+                    );
                 }
             }
             if form.ssh {
                 let reveal = !cx.reduce_motion();
                 let nested = |id: &'static str,
-                              label: &'static str,
+                              label: SharedString,
                               input: &Entity<InputState>,
                               control: Input| {
                     nested_field_row(layout::SPACE_MD, id, label, input, control, t)
                 };
                 let mut rows = vec![
-                    nested("ssh-host", "SSH host", &form.ssh_host, bare(&form.ssh_host))
-                        .child(port_field(&form.ssh_port, t)),
-                    nested("ssh-user", "SSH user", &form.ssh_user, bare(&form.ssh_user)),
+                    nested(
+                        "ssh-host",
+                        crate::i18n::t("form.field.ssh_host").into(),
+                        &form.ssh_host,
+                        bare(&form.ssh_host),
+                    )
+                    .child(port_field(&form.ssh_port, t)),
+                    nested(
+                        "ssh-user",
+                        crate::i18n::t("form.field.ssh_user").into(),
+                        &form.ssh_user,
+                        bare(&form.ssh_user),
+                    ),
                     nested(
                         "identity-file",
-                        "Identity file",
+                        crate::i18n::t("form.field.ssh_identity").into(),
                         &form.ssh_identity_file,
                         mono_field(&form.ssh_identity_file),
                     )
@@ -706,7 +771,7 @@ impl Workspace {
                     )),
                     nested(
                         "ssh-passphrase",
-                        "Key passphrase",
+                        crate::i18n::t("form.field.ssh_passphrase").into(),
                         &form.ssh_passphrase,
                         bare(&form.ssh_passphrase).mask_toggle(),
                     ),
@@ -716,13 +781,14 @@ impl Workspace {
                         div()
                             .child(nested(
                                 "ssh-run-as",
-                                "Run as",
+                                crate::i18n::t("form.field.ssh_run_as").into(),
                                 &form.ssh_run_as,
                                 bare(&form.ssh_run_as),
                             ))
                             .child(help(
                                 "For a Unix socket host such as /var/run/postgresql, sudo opens \
-                                 the socket as this OS user for peer authentication.",
+                                 the socket as this OS user for peer authentication."
+                                    .into(),
                             )),
                     );
                 }
@@ -740,7 +806,7 @@ impl Workspace {
         if form.target().takes_time_zone() {
             session.push(
                 ui::option_row(
-                    "Time zone",
+                    crate::i18n::t("form.field.time_zone"),
                     Some(
                         "Applied as the session default on every session of this \
                          connection. A name such as Europe/Paris or an offset such as \
@@ -771,7 +837,7 @@ impl Workspace {
         if form.target().takes_startup_script() {
             session.push(
                 ui::stacked_option_row(
-                    "Startup script",
+                    crate::i18n::t("form.field.startup_script"),
                     Some(
                         "Runs on every session DBDelve opens for this connection, checked \
                          against its access mode first. Stored in profiles.toml as plain \
@@ -863,13 +929,20 @@ impl Workspace {
             )
             .into_any_element(),
         );
-        behaviour
-            .push(ui::option_row("Project", None, self.project_dropdown(cx), t).into_any_element());
+        behaviour.push(
+            ui::option_row(
+                crate::i18n::t("form.field.project"),
+                None,
+                self.project_dropdown(cx),
+                t,
+            )
+            .into_any_element(),
+        );
         // Every engine can stop a statement, and this is the only place a
         // profile has to say for how long.
         behaviour.push(
             ui::option_row(
-                "Statement timeout",
+                crate::i18n::t("form.field.statement_timeout"),
                 None,
                 seconds_field(&form.statement_timeout, t),
                 t,
@@ -881,7 +954,7 @@ impl Workspace {
         if form.target().keeps_alive() {
             behaviour.push(
                 ui::option_row(
-                    "Keep-alive",
+                    crate::i18n::t("form.field.keep_alive"),
                     Some(
                         "Pings the connection's open sessions this often so an idle cut-off \
                          between here and the server does not close them. Off when blank."
@@ -896,7 +969,7 @@ impl Workspace {
         // Every engine's connection can be left unused, so every target draws it.
         behaviour.push(
             ui::option_row(
-                "Idle timeout",
+                crate::i18n::t("form.field.idle_timeout"),
                 Some(
                     "Closes this connection's sessions after this long without use, never \
                      while work is unfinished. Off when blank."
@@ -937,7 +1010,7 @@ impl Workspace {
             .into_any_element(),
         );
 
-        let section = |label: &'static str, rows: Vec<AnyElement>| {
+        let section = |label: SharedString, rows: Vec<AnyElement>| {
             div()
                 .flex()
                 .flex_col()
@@ -945,7 +1018,7 @@ impl Workspace {
                 .child(
                     div()
                         .px(px(layout::SPACE_XS))
-                        .child(section_label(t, label)),
+                        .child(section_label(t, label.as_ref())),
                 )
                 .child(ui::well(t, rows))
         };
@@ -955,14 +1028,17 @@ impl Workspace {
             .gap(px(layout::FORM_SECTION_GAP))
             .px(px(layout::FORM_PADDING))
             .pb(px(layout::FORM_PADDING))
-            .child(section("Connection", connection))
+            .child(section(
+                crate::i18n::t("form.field.connection").into(),
+                connection,
+            ))
             .when(!security.is_empty(), |body| {
-                body.child(section("Security", security))
+                body.child(section("Security".into(), security))
             })
             .when(!session.is_empty(), |body| {
-                body.child(section("Session", session))
+                body.child(section("Session".into(), session))
             })
-            .child(section("Behaviour", behaviour))
+            .child(section("Behaviour".into(), behaviour))
     }
 
     /// Test and what it last said, then the way out and the way in.
@@ -4941,7 +5017,7 @@ fn crumb_separator(t: Theme) -> AnyElement {
 /// the row. The label focuses the field, as a form's label does.
 fn field_row(
     id: &'static str,
-    label: &'static str,
+    label: impl Into<SharedString>,
     input: &Entity<InputState>,
     control: impl IntoElement,
     t: Theme,
@@ -4955,12 +5031,13 @@ fn field_row(
 fn nested_field_row(
     indent: f32,
     id: &'static str,
-    label: &'static str,
+    label: impl Into<SharedString>,
     input: &Entity<InputState>,
     control: impl IntoElement,
     t: Theme,
 ) -> gpui::Div {
     let target = input.clone();
+    let label = label.into();
     div()
         .flex()
         .items_center()

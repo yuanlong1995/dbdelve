@@ -136,6 +136,24 @@ pub fn t(key: &str) -> String {
         .unwrap_or_else(|| key.to_string())
 }
 
+/// English catalog entry, for bilingual search and for tests that pin English.
+pub fn english(key: &str) -> String {
+    en_catalog()
+        .get(key)
+        .cloned()
+        .unwrap_or_else(|| key.to_string())
+}
+
+/// [`t`] with `{name}` placeholders replaced. Names are matched literally,
+/// including the braces, so call sites spell `("{scope}", value)`.
+pub fn t_replace(key: &str, replacements: &[(&str, &str)]) -> String {
+    let mut text = t(key);
+    for (needle, value) in replacements {
+        text = text.replace(needle, value);
+    }
+    text
+}
+
 /// Install the preference for this process and sync gpui-component's locale.
 pub fn apply(preference: LanguagePreference) {
     if let Ok(mut slot) = active_preference().lock() {

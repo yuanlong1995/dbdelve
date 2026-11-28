@@ -377,6 +377,41 @@ impl Fonts {
     pub const DEFAULT_EDITOR: &'static str = "Lilex";
     pub const DEFAULT_GRID: &'static str = "Lilex";
 
+    /// System Chinese faces preferred for chrome when the UI is Simplified
+    /// Chinese. Editor and grid stay on the monospace defaults; they still
+    /// fall back through the text system for CJK glyphs. Prefer system names
+    /// over bundling a commercial face.
+    pub const CHROME_CJK: &'static [&'static str] = &[
+        "PingFang SC",
+        "Hiragino Sans GB",
+        "Heiti SC",
+        "Songti SC",
+        "Noto Sans CJK SC",
+        "Noto Sans SC",
+        "Source Han Sans SC",
+        "WenQuanYi Micro Hei",
+        "Microsoft YaHei UI",
+        "Microsoft YaHei",
+        "DengXian",
+        "SimHei",
+    ];
+
+    /// Chrome family for a locale: a system CJK face when Simplified Chinese
+    /// is active and one is installed, otherwise [`Self::DEFAULT_CHROME`].
+    pub fn default_chrome_for(
+        locale: crate::i18n::ResolvedLocale,
+        available: &[String],
+    ) -> &'static str {
+        if locale == crate::i18n::ResolvedLocale::ZhHans {
+            for family in Self::CHROME_CJK {
+                if available.iter().any(|name| name == *family) {
+                    return family;
+                }
+            }
+        }
+        Self::DEFAULT_CHROME
+    }
+
     pub fn family(&self, slot: FontSlot) -> &gpui::SharedString {
         match slot {
             FontSlot::Chrome => &self.chrome,
@@ -2181,16 +2216,22 @@ pub(crate) fn install_fonts(picked: Fonts, cx: &mut App) {
 /// Fonts read back from disk. A family the text system cannot resolve falls
 /// back to the default rather than being trusted: gpui matches a family it does
 /// not know to nothing, so a font uninstalled between launches would otherwise
-/// render the surface it was picked for blank.
-pub(crate) fn restored_fonts(stored: Option<store::StoredFonts>, available: &[String]) -> Fonts {
+/// render the surface it was picked for blank. Chrome's default follows the
+/// active locale so a Chinese UI lands on a system face with CJK coverage.
+pub(crate) fn restored_fonts(
+    stored: Option<store::StoredFonts>,
+    available: &[String],
+    locale: crate::i18n::ResolvedLocale,
+) -> Fonts {
     let stored = stored.unwrap_or_default();
+    let chrome_default = Fonts::default_chrome_for(locale, available);
     let pick = |family: Option<String>, default: &'static str| -> gpui::SharedString {
         family
             .filter(|family| available.iter().any(|name| name == family))
             .map_or_else(|| default.into(), gpui::SharedString::from)
     };
     Fonts {
-        chrome: pick(stored.chrome, Fonts::DEFAULT_CHROME),
+        chrome: pick(stored.chrome, chrome_default),
         editor: pick(stored.editor, Fonts::DEFAULT_EDITOR),
         grid: pick(stored.grid, Fonts::DEFAULT_GRID),
     }
@@ -3268,11 +3309,50 @@ mod tests {
                 grid: None,
             }),
             &available,
+            crate::i18n::ResolvedLocale::English,
         );
 
         assert_eq!(restored.chrome, Fonts::DEFAULT_CHROME);
         assert_eq!(restored.editor, "SF Mono");
         assert_eq!(restored.grid, Fonts::DEFAULT_GRID);
-        assert_eq!(restored_fonts(None, &available), Fonts::default());
+        assert_eq!(
+            restored_fonts(None, &available, crate::i18n::ResolvedLocale::English),
+            Fonts::default()
+        );
+    }
+
+    #[test]
+    fn chinese_chrome_prefers_a_system_cjk_face_when_one_is_installed() {
+        let available = [
+            "IBM Plex Sans".to_string(),
+            "PingFang SC".to_string(),
+            "Lilex".to_string(),
+        ];
+        assert_eq!(
+            Fonts::default_chrome_for(crate::i18n::ResolvedLocale::ZhHans, &available),
+            "PingFang SC"
+        );
+        assert_eq!(
+            restored_fonts(None, &available, crate::i18n::ResolvedLocale::ZhHans).chrome,
+            "PingFang SC"
+        );
+        // An explicit stored pick still wins over the locale default.
+        assert_eq!(
+            restored_fonts(
+                Some(store::StoredFonts {
+                    chrome: Some("IBM Plex Sans".into()),
+                    editor: None,
+                    grid: None,
+                }),
+                &available,
+                crate::i18n::ResolvedLocale::ZhHans,
+            )
+            .chrome,
+            "IBM Plex Sans"
+        );
+        assert_eq!(
+            Fonts::default_chrome_for(crate::i18n::ResolvedLocale::English, &available),
+            Fonts::DEFAULT_CHROME
+        );
     }
 }
