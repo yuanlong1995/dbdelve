@@ -2178,10 +2178,11 @@ impl Render for Workspace {
         let failed = matches!(profile.state, ProfileState::Failed(_));
         let idle = matches!(profile.state, ProfileState::Idle);
         let status = match &profile.state {
-            ProfileState::Idle => "Connection is idle.".to_string(),
-            ProfileState::Connecting { .. } => {
-                format!("Connecting to {}…", profile.config.endpoint())
-            }
+            ProfileState::Idle => crate::i18n::t("status.connection_idle"),
+            ProfileState::Connecting { .. } => crate::i18n::t_replace(
+                "status.connecting",
+                &[("{endpoint}", &profile.config.endpoint())],
+            ),
             // Connected is the one state worth spending on decoration: every
             // other one is news, and news beats where the connection points.
             // Its name is already on the switcher in the titlebar.
@@ -2305,12 +2306,18 @@ impl Render for Workspace {
                             .gap(px(layout::SPACE_SM))
                             .child(div().whitespace_nowrap().text_color(t.text_faint).child(
                                 match cancelling {
-                                    true => "Cancelling count…",
-                                    false => "Counting rows…",
+                                    true => crate::i18n::t("status.cancelling_count"),
+                                    false => crate::i18n::t("status.counting"),
                                 },
                             ))
                             .children((!cancelling).then(|| {
-                                button("cancel-count", "Cancel", Tone::Quiet, Control::Compact, t)
+                                button(
+                                    "cancel-count",
+                                    crate::i18n::t("status.cancel"),
+                                    Tone::Quiet,
+                                    Control::Compact,
+                                    t,
+                                )
                                     .on_click(move |_, _, cx| {
                                         _ = workspace.update(cx, |workspace, cx| {
                                             workspace.cancel_count(id, cx);
@@ -2323,7 +2330,13 @@ impl Render for Workspace {
                     _ => {
                         let sql = explorer::count_sql(engine, &tab.schema, &tab.name, filter);
                         Some(
-                            button("count-rows", "Count", Tone::Quiet, Control::Compact, t)
+                            button(
+                                "count-rows",
+                                crate::i18n::t("status.count"),
+                                Tone::Quiet,
+                                Control::Compact,
+                                t,
+                            )
                                 .tooltip(sql)
                                 .on_click(move |_, _, cx| {
                                     _ = workspace.update(cx, |workspace, cx| {
@@ -2355,17 +2368,35 @@ impl Render for Workspace {
                     .gap(px(layout::SPACE_SM))
                     .child(div().whitespace_nowrap().text_color(t.text_faint).child(
                         match cancelling {
-                            true => format!("Cancelling the export to {}…", exporting.file),
-                            false => format!(
-                                "Exporting to {}… {} {}",
-                                exporting.file,
-                                group_thousands(rows as u64),
-                                if rows == 1 { "row" } else { "rows" }
+                            true => crate::i18n::t_replace(
+                                "status.cancelling_export",
+                                &[("{file}", &exporting.file)],
+                            ),
+                            false => crate::i18n::t_replace(
+                                "status.exporting",
+                                &[
+                                    ("{file}", &exporting.file),
+                                    ("{rows}", &group_thousands(rows as u64)),
+                                    (
+                                        "{unit}",
+                                        &if rows == 1 {
+                                            crate::i18n::t("status.row")
+                                        } else {
+                                            crate::i18n::t("status.rows")
+                                        },
+                                    ),
+                                ],
                             ),
                         },
                     ))
                     .children((!cancelling).then(|| {
-                        button("cancel-export", "Cancel", Tone::Quiet, Control::Compact, t)
+                        button(
+                            "cancel-export",
+                            crate::i18n::t("status.cancel"),
+                            Tone::Quiet,
+                            Control::Compact,
+                            t,
+                        )
                             .on_click(move |_, _, cx| {
                                 _ = workspace
                                     .update(cx, |workspace, cx| workspace.cancel_export(cx));
@@ -2384,8 +2415,14 @@ impl Render for Workspace {
                 let count = relation_rows.is_none().then(|| {
                     let count = row_readout(showing.unwrap_or(*rows), *rows);
                     match stopped {
-                        Some(db::Stopped::Cancelled) => format!("{count}, cancelled"),
-                        Some(db::Stopped::AtLimit) => format!("{count}, stopped at limit"),
+                        Some(db::Stopped::Cancelled) => crate::i18n::t_replace(
+                            "status.cancelled",
+                            &[("{count}", &count)],
+                        ),
+                        Some(db::Stopped::AtLimit) => crate::i18n::t_replace(
+                            "status.stopped_at_limit",
+                            &[("{count}", &count)],
+                        ),
                         None => count,
                     }
                 });
@@ -2400,8 +2437,14 @@ impl Render for Workspace {
                 // buffer's statement is the user's to run again, and nothing
                 // else would tell them the rows are waiting on it.
                 Some(match snapshot_age {
-                    Some(age) if stale_buffer => joined(format!("from {age} ago")),
-                    Some(age) => joined(format!("snapshot from {age} ago")),
+                    Some(age) if stale_buffer => joined(crate::i18n::t_replace(
+                        "status.from_ago",
+                        &[("{age}", &age)],
+                    )),
+                    Some(age) => joined(crate::i18n::t_replace(
+                        "status.snapshot_from_ago",
+                        &[("{age}", &age)],
+                    )),
                     None => joined(format!(
                         "{} \u{b7} {elapsed:.1?}",
                         human_bytes(*bytes as u64)
@@ -2420,9 +2463,19 @@ impl Render for Workspace {
         let left_stats = [
             relation_rows,
             column_count.filter(|columns| *columns > 0).map(|columns| {
-                format!(
-                    "{columns} {}",
-                    if columns == 1 { "column" } else { "columns" }
+                crate::i18n::t_replace(
+                    "status.rows_count",
+                    &[
+                        ("{total}", &columns.to_string()),
+                        (
+                            "{unit}",
+                            &if columns == 1 {
+                                crate::i18n::t("status.column")
+                            } else {
+                                crate::i18n::t("status.columns")
+                            },
+                        ),
+                    ],
                 )
             }),
         ]
@@ -2464,11 +2517,15 @@ impl Render for Workspace {
         let notice = profile.session.shown_notice().map(str::to_string);
         let update_pill = self.render_update_pill(cx);
         let pending_count = self.pending_edit_count(cx);
-        let pending_noun = match (self.draft_holds_rows(cx), pending_count) {
-            (false, 1) => "edit",
-            (false, _) => "edits",
-            (true, 1) => "change",
-            (true, _) => "changes",
+        let pending_label = {
+            let n = pending_count.to_string();
+            let key = match (self.draft_holds_rows(cx), pending_count) {
+                (false, 1) => "status.pending_edit",
+                (false, _) => "status.pending_edits",
+                (true, 1) => "status.pending_change",
+                (true, _) => "status.pending_changes",
+            };
+            crate::i18n::t_replace(key, &[("{n}", &n)])
         };
         let has_pending = pending_count > 0;
         let has_results = self.has_results(cx);
@@ -2620,7 +2677,7 @@ impl Render for Workspace {
                         .children(refreshable_snapshot.then(|| {
                             button(
                                 "refresh-snapshot",
-                                "Refresh…",
+                                crate::i18n::t("status.refresh_ellipsis"),
                                 Tone::Quiet,
                                 Control::Compact,
                                 t,
@@ -2632,7 +2689,13 @@ impl Render for Workspace {
                             })
                         }))
                         .children(import_menu.map(|grid| {
-                            button("import-rows", "Import", Tone::Quiet, Control::Compact, t)
+                            button(
+                                "import-rows",
+                                crate::i18n::t("status.import"),
+                                Tone::Quiet,
+                                Control::Compact,
+                                t,
+                            )
                                 .debug_selector(|| "import-rows".into())
                                 .child(
                                     icon(icon::CHEVRON_DOWN)
@@ -2641,8 +2704,14 @@ impl Render for Workspace {
                                 )
                                 .dropdown_menu(move |menu, _, _| {
                                     menu.action_context(grid.clone())
-                                        .menu("From Clipboard", Box::new(ImportRowsFromClipboard))
-                                        .menu("From File…", Box::new(ImportRows))
+                                        .menu(
+                                            crate::i18n::t("status.import_clipboard"),
+                                            Box::new(ImportRowsFromClipboard),
+                                        )
+                                        .menu(
+                                            crate::i18n::t("status.import_file"),
+                                            Box::new(ImportRows),
+                                        )
                                 })
                         }))
                         // Not beside pending edits: these write the rows as
@@ -2653,7 +2722,13 @@ impl Render for Workspace {
                                 workspace: copy_menu_workspace.clone(),
                                 sql: engine.syntax() == db::Syntax::Sql,
                             };
-                            button("export-results", "Export", Tone::Quiet, Control::Compact, t)
+                            button(
+                                "export-results",
+                                crate::i18n::t("status.export"),
+                                Tone::Quiet,
+                                Control::Compact,
+                                t,
+                            )
                                 .debug_selector(|| "export-results".into())
                                 .child(
                                     icon(icon::CHEVRON_DOWN)
@@ -2672,7 +2747,7 @@ impl Render for Workspace {
                                 .children(ddl.map(|(schema, relation, kind, database)| {
                                     button(
                                         "copy-create",
-                                        "Copy CREATE",
+                                        crate::i18n::t("status.copy_create"),
                                         Tone::Quiet,
                                         Control::Compact,
                                         t,
@@ -2694,7 +2769,7 @@ impl Render for Workspace {
                                 .children(insert.then(|| {
                                     button(
                                         "copy-insert",
-                                        "Copy INSERT",
+                                        crate::i18n::t("status.copy_insert"),
                                         Tone::Quiet,
                                         Control::Compact,
                                         t,
@@ -2717,7 +2792,7 @@ impl Render for Workspace {
                                 .text_ellipsis()
                                 .whitespace_nowrap()
                                 .text_color(t.text_muted)
-                                .child(format!("{pending_count} pending {pending_noun}"));
+                                .child(pending_label);
                             div()
                                 .min_w_0()
                                 .flex()
@@ -2730,7 +2805,7 @@ impl Render for Workspace {
                                         Control::Compact,
                                         t,
                                     )
-                                    .tooltip("Previous edit")
+                                    .tooltip(crate::i18n::t("status.previous_edit"))
                                     .on_click(
                                         move |_, window, cx| {
                                             _ = previous_workspace.update(cx, |workspace, cx| {
@@ -2748,7 +2823,7 @@ impl Render for Workspace {
                                         Control::Compact,
                                         t,
                                     )
-                                    .tooltip("Next edit")
+                                    .tooltip(crate::i18n::t("status.next_edit"))
                                     .on_click(
                                         move |_, window, cx| {
                                             _ = next_workspace.update(cx, |workspace, cx| {
@@ -2771,7 +2846,13 @@ impl Render for Workspace {
                         .items_center()
                         .gap(px(layout::SPACE_SM))
                         .child(
-                            button("discard-edits", "Discard", Tone::Quiet, Control::Compact, t)
+                            button(
+                                "discard-edits",
+                                crate::i18n::t("status.discard"),
+                                Tone::Quiet,
+                                Control::Compact,
+                                t,
+                            )
                                 .debug_selector(|| "discard-edits".into())
                                 .on_click(move |_, window, cx| {
                                     _ = discard_workspace.update(cx, |workspace, cx| {
@@ -3063,7 +3144,7 @@ impl Render for Workspace {
                         Control::Compact,
                         t,
                     )
-                    .tooltip("Settings")
+                    .tooltip(crate::i18n::t("status.settings"))
                     .on_click(|_, window, cx| {
                         window.dispatch_action(Box::new(OpenSettings), cx);
                     })

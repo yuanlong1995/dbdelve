@@ -3419,11 +3419,11 @@ impl EditMode {
             .unwrap_or_default()
     }
 
-    pub(crate) fn label(self) -> &'static str {
+    pub(crate) fn label(self) -> String {
         match self {
-            Self::Classic => "Classic",
-            Self::Draft => "Draft",
-            Self::Row => "Row",
+            Self::Classic => crate::i18n::t("status.edit_classic"),
+            Self::Draft => crate::i18n::t("status.edit_draft"),
+            Self::Row => crate::i18n::t("status.edit_row"),
         }
     }
 }

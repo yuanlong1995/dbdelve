@@ -259,7 +259,14 @@ pub(crate) fn dot(fill: Srgb) -> Div {
 /// The way back from a failed or dropped connection, wherever that failure is
 /// on screen: beside the status bar's message and under a query's error.
 pub(crate) fn reconnect_button(id: &'static str, t: Theme) -> Button {
-    button(id, "Reconnect", Tone::Quiet, Control::Compact, t).on_click(|_, window, cx| {
+    button(
+        id,
+        crate::i18n::t("status.reconnect"),
+        Tone::Quiet,
+        Control::Compact,
+        t,
+    )
+    .on_click(|_, window, cx| {
         window.dispatch_action(Box::new(RefreshConnection), cx);
     })
 }
@@ -1354,15 +1361,28 @@ pub(crate) fn group_digits(digits: &str) -> String {
 /// and "20,000 rows" over 5,000 of them is a number nobody can act on. Every
 /// other result reads as the plain count it always did.
 pub(crate) fn row_readout(showing: usize, total: usize) -> String {
-    let unit = if total == 1 { "row" } else { "rows" };
+    let unit = if total == 1 {
+        crate::i18n::t("status.row")
+    } else {
+        crate::i18n::t("status.rows")
+    };
     if showing < total {
-        return format!(
-            "{} of {} {unit}",
-            group_thousands(showing as u64),
-            group_thousands(total as u64)
+        return crate::i18n::t_replace(
+            "status.rows_of",
+            &[
+                ("{showing}", &group_thousands(showing as u64)),
+                ("{total}", &group_thousands(total as u64)),
+                ("{unit}", &unit),
+            ],
         );
     }
-    format!("{} {unit}", group_thousands(total as u64))
+    crate::i18n::t_replace(
+        "status.rows_count",
+        &[
+            ("{total}", &group_thousands(total as u64)),
+            ("{unit}", &unit),
+        ],
+    )
 }
 
 /// How long ago, at the one unit worth reading in a status bar. A cache's age
@@ -1370,7 +1390,7 @@ pub(crate) fn row_readout(showing: usize, total: usize) -> String {
 /// difference between 121 and 122 minutes.
 pub(crate) fn relative_age(seconds: u64) -> String {
     match seconds {
-        ..60 => "moments".to_string(),
+        ..60 => crate::i18n::t("status.moments"),
         60..3_600 => format!("{}m", seconds / 60),
         3_600..86_400 => format!("{}h", seconds / 3_600),
         _ => format!("{}d", seconds / 86_400),

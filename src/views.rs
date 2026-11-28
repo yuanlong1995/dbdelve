@@ -359,7 +359,7 @@ fn render_query_surface(
             .justify_center()
             .text_size(px(layout::chrome(layout::TEXT_SM)))
             .text_color(t.text_faint)
-            .child("Open a table from the sidebar, or start a new query.")
+            .child(crate::i18n::t("empty.open_table_or_query"))
             .into_any_element();
     };
     // Scopes this tab's scroll state (plan, grid, row panel) to its own id, so
@@ -1509,9 +1509,11 @@ fn render_results(
         // click gets, and the statement is still running, so the button goes
         // inert rather than away.
         let label = match cancelling {
-            Some(sent) if sent.elapsed() >= CANCEL_PATIENCE => "Still waiting on server…",
-            Some(_) => "Cancelling…",
-            None => "Cancel",
+            Some(sent) if sent.elapsed() >= CANCEL_PATIENCE => {
+                crate::i18n::t("status.still_waiting")
+            }
+            Some(_) => crate::i18n::t("status.cancelling"),
+            None => crate::i18n::t("status.cancel"),
         };
         let timer = started.map(|started| quiet_line(clock(started.elapsed())));
         div()
@@ -2115,8 +2117,8 @@ fn render_messages(
 /// "Paste rows with ⌘V or import a file…", each half a way in.
 fn import_invite_line(chord: &str, t: Theme, cx: &mut Context<Workspace>) -> AnyElement {
     let paste = match chord.is_empty() {
-        true => "Paste rows".to_string(),
-        false => format!("Paste rows with {chord}"),
+        true => crate::i18n::t("empty.paste_rows"),
+        false => crate::i18n::t_replace("empty.paste_rows_with", &[("{chord}", chord)]),
     };
     div()
         .flex()
@@ -2131,11 +2133,11 @@ fn import_invite_line(chord: &str, t: Theme, cx: &mut Context<Workspace>) -> Any
                     workspace.import_rows_from_clipboard(&ImportRowsFromClipboard, window, cx)
                 })),
         )
-        .child("or")
+        .child(crate::i18n::t("empty.or"))
         .child(
             button(
                 "import-file",
-                "import a file…",
+                crate::i18n::t("empty.import_a_file"),
                 Tone::Quiet,
                 Control::Inline,
                 t,
@@ -2174,18 +2176,26 @@ fn render_row_inspector(
         let row_ix = delegate.selected_row()?;
         // What each editable field offers to stage besides typed text, gated
         // as the cell menu is; `None` for a field Edit mode leaves as text.
-        let chips: Vec<Option<Vec<(&'static str, NewValue)>>> = (0..delegate.columns().len())
+        let chips: Vec<Option<Vec<(String, NewValue)>>> = (0..delegate.columns().len())
             .filter(|_| editing)
             .map(|col| {
                 delegate.editable(row_ix, col).then(|| {
                     [
-                        (delegate.offers_null(col), "NULL", NewValue::Null),
+                        (
+                            delegate.offers_null(col),
+                            crate::i18n::t("grid.chip_null"),
+                            NewValue::Null,
+                        ),
                         (
                             delegate.offers_empty(col),
-                            "Empty",
+                            crate::i18n::t("grid.empty"),
                             NewValue::Value(SharedString::default()),
                         ),
-                        (delegate.offers_default(col), "DEFAULT", NewValue::Default),
+                        (
+                            delegate.offers_default(col),
+                            crate::i18n::t("grid.chip_default"),
+                            NewValue::Default,
+                        ),
                     ]
                     .into_iter()
                     .filter_map(|(offered, label, value)| offered.then_some((label, value)))
@@ -2385,7 +2395,7 @@ fn render_row_inspector(
                                 .p(px(layout::SPACE_SM))
                                 .text_size(px(layout::chrome(layout::TEXT_SM)))
                                 .text_color(t.text_muted)
-                                .child("No matching columns"),
+                                .child(crate::i18n::t("empty.no_matching_columns")),
                         )
                     })
                     .children(fields.into_iter().enumerate().map(|(ix, (col_ix, field))| {
@@ -2592,23 +2602,29 @@ fn render_row_inspector(
                             })
                             .when(!chips.is_empty(), |row| {
                                 row.child(div().flex().gap(px(layout::SPACE_XS)).children(
-                                    chips.into_iter().map(|(label, value)| {
+                                    chips.into_iter().enumerate().map(|(chip_ix, (label, value))| {
                                         let tone = match held.as_ref() == Some(&value) {
                                             true => Tone::Primary,
                                             false => Tone::Quiet,
                                         };
-                                        button((label, col_ix), label, tone, Control::Inline, t)
-                                            .on_click(cx.listener(
-                                                move |workspace, _, window, cx| {
-                                                    workspace.stage_row_field(
-                                                        row_ix,
-                                                        col_ix,
-                                                        value.clone(),
-                                                        window,
-                                                        cx,
-                                                    );
-                                                },
-                                            ))
+                                        button(
+                                            format!("row-chip-{col_ix}-{chip_ix}"),
+                                            label,
+                                            tone,
+                                            Control::Inline,
+                                            t,
+                                        )
+                                        .on_click(cx.listener(
+                                            move |workspace, _, window, cx| {
+                                                workspace.stage_row_field(
+                                                    row_ix,
+                                                    col_ix,
+                                                    value.clone(),
+                                                    window,
+                                                    cx,
+                                                );
+                                            },
+                                        ))
                                     }),
                                 ))
                             })
@@ -2728,8 +2744,16 @@ pub(crate) fn row_limit_menu(
             )
             .into_any_element();
     }
-    let rows_label = |rows: usize| format!("{} rows", group_thousands(rows as u64));
-    let label = limit.map_or_else(|| "No limit".to_string(), rows_label);
+    let rows_label = |rows: usize| {
+        crate::i18n::t_replace(
+            "status.rows_count",
+            &[
+                ("{total}", &group_thousands(rows as u64)),
+                ("{unit}", &crate::i18n::t("status.rows")),
+            ],
+        )
+    };
+    let label = limit.map_or_else(|| crate::i18n::t("status.no_limit"), rows_label);
     let pick = move |rows: Option<usize>| -> Box<dyn gpui::Action> {
         match target {
             LimitTarget::Query(_) => Box::new(SetQueryLimit { rows }),
@@ -2750,7 +2774,11 @@ pub(crate) fn row_limit_menu(
         )
         .dropdown_menu(move |menu, _, _| {
             let menu = menu
-                .menu_with_check("No limit", limit.is_none(), pick(None))
+                .menu_with_check(
+                    crate::i18n::t("status.no_limit"),
+                    limit.is_none(),
+                    pick(None),
+                )
                 .separator();
             let custom = limit.filter(|rows| !ROW_LIMITS.contains(rows));
             ROW_LIMITS
@@ -2948,24 +2976,29 @@ pub(crate) fn render_running(
     let what = match (streaming, rows) {
         // The rows are all in, and the statement is being stopped or drained
         // behind them: still running, but no longer fetching anything shown.
-        (true, rows) if filled.is_some() => format!(
-            "{} \u{b7} {} \u{b7} finishing\u{2026}",
-            crate::ui::row_readout(rows, rows),
-            clock(elapsed)
+        (true, rows) if filled.is_some() => crate::i18n::t_replace(
+            "status.finishing",
+            &[
+                ("{rows}", &crate::ui::row_readout(rows, rows)),
+                ("{elapsed}", &clock(elapsed)),
+            ],
         ),
-        (true, rows) => format!("{} fetched", crate::ui::row_readout(rows, rows)),
+        (true, rows) => crate::i18n::t_replace(
+            "status.fetched",
+            &[("{rows}", &crate::ui::row_readout(rows, rows))],
+        ),
         // A refresh keeps the rows it is replacing on screen until it lands.
-        (false, 1..) => "Refreshing".to_string(),
-        (false, 0) => "Running".to_string(),
+        (false, 1..) => crate::i18n::t("status.refreshing"),
+        (false, 0) => crate::i18n::t("status.running"),
     };
     // A word rather than an icon: a square or a cross beside a status line
     // reads as "close this". Once the request is out the label is the only
     // acknowledgement the click gets, and the statement is still running, so
     // the button goes inert rather than away.
     let label = match cancelling {
-        Some(sent) if sent.elapsed() >= CANCEL_PATIENCE => "Still waiting on server…",
-        Some(_) => "Cancelling…",
-        None => "Cancel",
+        Some(sent) if sent.elapsed() >= CANCEL_PATIENCE => crate::i18n::t("status.still_waiting"),
+        Some(_) => crate::i18n::t("status.cancelling"),
+        None => crate::i18n::t("status.cancel"),
     };
     Some(
         div()
@@ -3033,7 +3066,7 @@ pub(crate) fn render_paging(
                             Control::Compact,
                             t,
                         )
-                        .tooltip("Previous page")
+                        .tooltip(crate::i18n::t("status.previous_page"))
                         .on_click(move |_, window, cx| {
                             window.dispatch_action(Box::new(PreviousPage), cx);
                         })
@@ -3074,7 +3107,7 @@ pub(crate) fn render_paging(
                             t,
                         )
                         .debug_selector(|| "next-page".into())
-                        .tooltip("Next page")
+                        .tooltip(crate::i18n::t("status.next_page"))
                         .on_click(move |_, window, cx| {
                             window.dispatch_action(Box::new(NextPage), cx);
                         })
@@ -3110,9 +3143,13 @@ pub(crate) fn render_hidden_columns(
         let t = *theme(cx);
         button(
             "show-hidden-columns",
-            format!(
-                "{hidden} hidden {} · Show",
-                if hidden == 1 { "column" } else { "columns" }
+            crate::i18n::t_replace(
+                if hidden == 1 {
+                    "status.hidden_column_show"
+                } else {
+                    "status.hidden_columns_show"
+                },
+                &[("{n}", &hidden.to_string())],
             ),
             Tone::Quiet,
             Control::Compact,
@@ -3160,10 +3197,14 @@ pub(crate) fn render_view_sorting(
                 div()
                     .text_size(px(layout::chrome(layout::TEXT_SM)))
                     .text_color(t.text_faint)
-                    .child("Sort"),
+                    .child(crate::i18n::t("status.sort")),
             )
             .children(
-                [(false, "Server"), (true, "Client")].map(|(choice, label)| {
+                [
+                    (false, crate::i18n::t("status.server")),
+                    (true, crate::i18n::t("status.client")),
+                ]
+                .map(|(choice, label)| {
                     choice_chip(
                         ("view-sorting", choice as usize),
                         label,
@@ -3233,7 +3274,7 @@ pub(crate) fn render_edit_mode(
                 div()
                     .text_size(px(layout::chrome(layout::TEXT_SM)))
                     .text_color(t.text_faint)
-                    .child("Edit"),
+                    .child(crate::i18n::t("status.edit")),
             )
             // One menu rather than a chip per mode: three chips cost the bar
             // the room its other controls need on a narrow window.
@@ -3262,10 +3303,10 @@ pub(crate) fn render_edit_mode(
 
 /// What the button over staged edits says it does: a Row view saves the row,
 /// a Classic or Draft view applies the edits through the review.
-pub(crate) fn apply_label(mode: Option<EditMode>) -> &'static str {
+pub(crate) fn apply_label(mode: Option<EditMode>) -> String {
     match mode {
-        Some(EditMode::Row) => "Save row",
-        _ => "Apply edits",
+        Some(EditMode::Row) => crate::i18n::t("status.save_row"),
+        _ => crate::i18n::t("status.apply_edits"),
     }
 }
 
@@ -3295,26 +3336,32 @@ pub(crate) fn render_transaction(
             div()
                 .text_size(px(layout::chrome(layout::TEXT_SM)))
                 .text_color(t.text_faint)
-                .child("Tx"),
+                .child(crate::i18n::t("status.tx")),
         )
-        .children([(true, "Auto"), (false, "Manual")].map(|(choice, label)| {
-            choice_chip(
-                ("auto-commit", choice as usize),
-                label,
-                choice == auto_commit,
-                cx,
-                move |workspace, window, cx| {
-                    // One action that flips, two chips that name a side:
-                    // clicking the one already lit would flip it away from
-                    // what it says. Read now rather than at render, since a
-                    // run since then may have changed it.
-                    let current = workspace.profile().map(|profile| profile.auto_commit);
-                    if current.is_some_and(|current| current != choice) {
-                        workspace.toggle_auto_commit(&ToggleAutoCommit, window, cx);
-                    }
-                },
-            )
-        }));
+        .children(
+            [
+                (true, crate::i18n::t("status.tx_auto")),
+                (false, crate::i18n::t("status.tx_manual")),
+            ]
+            .map(|(choice, label)| {
+                choice_chip(
+                    ("auto-commit", choice as usize),
+                    label,
+                    choice == auto_commit,
+                    cx,
+                    move |workspace, window, cx| {
+                        // One action that flips, two chips that name a side:
+                        // clicking the one already lit would flip it away from
+                        // what it says. Read now rather than at render, since a
+                        // run since then may have changed it.
+                        let current = workspace.profile().map(|profile| profile.auto_commit);
+                        if current.is_some_and(|current| current != choice) {
+                            workspace.toggle_auto_commit(&ToggleAutoCommit, window, cx);
+                        }
+                    },
+                )
+            }),
+        );
     if open {
         control = control
             .child(
@@ -3323,14 +3370,14 @@ pub(crate) fn render_transaction(
                     .whitespace_nowrap()
                     .text_color(t.text_muted)
                     .child(match failed {
-                        true => "failed",
-                        false => "open",
+                        true => crate::i18n::t("status.tx_failed"),
+                        false => crate::i18n::t("status.tx_open"),
                     }),
             )
             .children((!failed).then(|| {
                 button(
                     "commit-transaction",
-                    "Commit",
+                    crate::i18n::t("status.commit"),
                     Tone::Quiet,
                     Control::Compact,
                     t,
@@ -3342,7 +3389,7 @@ pub(crate) fn render_transaction(
             .child(
                 button(
                     "rollback-transaction",
-                    "Roll back",
+                    crate::i18n::t("status.rollback"),
                     Tone::Quiet,
                     Control::Compact,
                     t,
