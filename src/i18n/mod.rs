@@ -278,4 +278,28 @@ mod tests {
             assert_eq!(en.get(key).map(String::as_str), Some(english), "{key}");
         }
     }
+
+    #[test]
+    fn import_export_and_remaining_chrome_keys_are_chinese() {
+        let zh = zh_catalog();
+        let en = en_catalog();
+        for (key, chinese, english) in [
+            ("import.header", "第一行是表头", "First row is a header"),
+            ("import.txn.all_or_nothing", "全部或全不", "All or nothing"),
+            ("export.all_rows", "导出全部行", "Export All Rows"),
+            ("export.schema_title", "将架构导出为 SQL", "Export Schema as SQL"),
+            ("edit.insert_title", "插入", "Insert"),
+            ("edit.delete_row_title", "删除行", "Delete row"),
+            ("diagram.find_table", "查找表", "Find table"),
+            ("structure.columns", "列", "Columns"),
+            ("users.report.superusers", "超级用户", "Superusers"),
+            ("grants.review", "审阅更改…", "Review changes…"),
+            ("notice.connection_not_open", "连接未打开。", "The connection is not open."),
+            ("palette.scratch_query", "临时查询", "Scratch query"),
+            ("grid.binary_no_edit", "此连接上无法编辑二进制值。", "Binary values cannot be edited on this connection."),
+        ] {
+            assert_eq!(zh.get(key).map(String::as_str), Some(chinese), "{key}");
+            assert_eq!(en.get(key).map(String::as_str), Some(english), "{key}");
+        }
+    }
 }

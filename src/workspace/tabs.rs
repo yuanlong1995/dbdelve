@@ -1503,7 +1503,7 @@ impl Workspace {
                     .is_some_and(|(marked, _)| marked == row)
             });
             if profile.session.running(tab) {
-                self.note("The previous row is still being saved.".into(), cx);
+                self.note(crate::i18n::t("notice.previous_row_saving"), cx);
                 self.put_back(tab, then);
             } else if refused {
                 // The server has already refused this row as it stands (an
@@ -1533,7 +1533,7 @@ impl Workspace {
                 .profile()
                 .is_some_and(|profile| profile.session.running(tab))
         {
-            self.note("This tab's edits are still being sent.".into(), cx);
+            self.note(crate::i18n::t("notice.tab_edits_sending"), cx);
             // What the action changed before it asked, a filter bar, goes back:
             // the action is not going ahead.
             self.put_back(tab, then);

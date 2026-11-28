@@ -41,13 +41,24 @@ impl Section {
         Section::ReferencedBy,
     ];
 
-    pub(crate) fn label(self) -> &'static str {
+    /// Stable element id; English so selectors do not move with the locale.
+    pub(crate) fn id(self) -> &'static str {
         match self {
             Section::Columns => "Columns",
             Section::Indexes => "Indexes",
             Section::Constraints => "Constraints",
             Section::ForeignKeys => "Foreign keys",
             Section::ReferencedBy => "Referenced by",
+        }
+    }
+
+    pub(crate) fn label(self) -> String {
+        match self {
+            Section::Columns => crate::i18n::t("structure.columns"),
+            Section::Indexes => crate::i18n::t("structure.indexes"),
+            Section::Constraints => crate::i18n::t("structure.constraints"),
+            Section::ForeignKeys => crate::i18n::t("structure.foreign_keys"),
+            Section::ReferencedBy => crate::i18n::t("structure.referenced_by"),
         }
     }
 
@@ -392,7 +403,7 @@ impl TableDelegate for StructureGrid {
             .text_size(px(layout::grid(layout::TEXT_SM)))
             .font_weight(gpui::FontWeight::MEDIUM)
             .text_color(theme(cx).text)
-            .child(self.headers[col_ix].0)
+            .child(header_label(self.headers[col_ix].0))
     }
 
     fn render_td(
@@ -502,7 +513,7 @@ impl TableDelegate for StructureGrid {
             // Not the `CopyCell` action the data grid's menu sends: that copies
             // the selection, and a right click here selects nothing.
             .context_menu(move |menu, _, _| {
-                let copy = |label: &'static str, col: Option<usize>| {
+                let copy = |label: String, col: Option<usize>| {
                     let grid = grid.clone();
                     PopupMenuItem::new(label).on_click(move |_, _, cx| {
                         let text = grid
@@ -513,8 +524,8 @@ impl TableDelegate for StructureGrid {
                         }
                     })
                 };
-                menu.item(copy("Copy Cell", Some(col_ix)))
-                    .item(copy("Copy Row", None))
+                menu.item(copy(crate::i18n::t("structure.copy_cell"), Some(col_ix)))
+                    .item(copy(crate::i18n::t("structure.copy_row"), None))
             })
     }
 
@@ -524,6 +535,25 @@ impl TableDelegate for StructureGrid {
             .and_then(|row| row.get(col_ix))
             .map(ToString::to_string)
             .unwrap_or_default()
+    }
+}
+
+/// Display label for a structure-grid column id. Ids stay English for matches.
+fn header_label(id: &str) -> String {
+    match id {
+        "name" => crate::i18n::t("structure.header.name"),
+        "type" => crate::i18n::t("structure.header.type"),
+        "nullable" => crate::i18n::t("structure.header.nullable"),
+        "default" => crate::i18n::t("structure.header.default"),
+        "kind" => crate::i18n::t("structure.header.kind"),
+        "columns" => crate::i18n::t("structure.header.columns"),
+        "where" => crate::i18n::t("structure.header.where"),
+        "definition" => crate::i18n::t("structure.header.definition"),
+        "column" => crate::i18n::t("structure.header.column"),
+        "references" => crate::i18n::t("structure.header.references"),
+        "table" => crate::i18n::t("structure.header.table"),
+        "referenced column" => crate::i18n::t("structure.header.referenced_column"),
+        _ => id.to_string(),
     }
 }
 

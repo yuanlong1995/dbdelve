@@ -22,7 +22,7 @@ impl Workspace {
         let Some(directory) = crate::logging::directory() else {
             self.help_notice(
                 Status::Failed,
-                "There is no logs folder: the home directory is not set.".into(),
+                crate::i18n::t("help.no_logs_folder"),
                 cx,
             );
             return;
@@ -31,11 +31,18 @@ impl Workspace {
         // manager opens nothing for one that is not there.
         match std::fs::create_dir_all(&directory) {
             Ok(()) => cx.open_with_system(&directory),
-            Err(error) => self.help_notice(
-                Status::Failed,
-                format!("Could not open {}: {error}", directory.display()),
-                cx,
-            ),
+            Err(error) => {
+                let path = directory.display().to_string();
+                let error = error.to_string();
+                self.help_notice(
+                    Status::Failed,
+                    crate::i18n::t_replace(
+                        "help.could_not_open",
+                        &[("{path}", &path), ("{error}", &error)],
+                    ),
+                    cx,
+                )
+            }
         }
     }
 
@@ -52,7 +59,7 @@ impl Workspace {
         )));
         self.help_notice(
             Status::Idle,
-            "Diagnostics copied. Remove anything sensitive before posting.".into(),
+            crate::i18n::t("help.diagnostics_copied"),
             cx,
         );
     }
@@ -395,7 +402,10 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let finding = format!("Finding {} themes…", source.name());
+        let finding = crate::i18n::t_replace(
+            "help.finding_themes",
+            &[("{source}", source.name())],
+        );
         self.note(finding.clone(), cx);
         let found = spawn_blocking(cx.background_executor(), move || source.found());
         cx.spawn_in(window, async move |workspace, cx| {
@@ -468,7 +478,7 @@ impl Workspace {
         // The palette leaves out these rows while an import asks, but this
         // one may have opened before the import began asking.
         if self.pending_import.is_some() && palette::waits_for_import(scope, &command) {
-            self.note("Choose where the imported connections go first.".into(), cx);
+            self.note(crate::i18n::t("notice.choose_import_project"), cx);
             return;
         }
         self.palette_from_settings = from_settings;

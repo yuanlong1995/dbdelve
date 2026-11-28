@@ -111,7 +111,10 @@ impl Workspace {
         let refetch = match refetch {
             Ok(refetch) => refetch,
             Err(reason) => {
-                self.note(format!("All rows were not exported: {reason}"), cx);
+                self.note(
+                    crate::i18n::t_replace("export.all_failed", &[("{reason}", &reason)]),
+                    cx,
+                );
                 return;
             }
         };
@@ -172,19 +175,19 @@ impl Workspace {
 
     /// The statement that fetches every row of the grid in front again, or
     /// why there is none to run.
-    pub(super) fn refetch(&self) -> Result<Refetch, &'static str> {
-        let profile = self.profile().ok_or("the connection is gone.")?;
+    pub(super) fn refetch(&self) -> Result<Refetch, String> {
+        let profile = self.profile().ok_or_else(|| crate::i18n::t("export.connection_gone"))?;
         let engine = profile.config.engine();
         let refetch = match profile.session.active {
             Tab::Query(id) => {
-                let tab = profile.session.query_tab(id).ok_or("the tab is gone.")?;
+                let tab = profile
+                    .session
+                    .query_tab(id)
+                    .ok_or_else(|| crate::i18n::t("export.tab_gone"))?;
                 // The rows came from the session of the tab's database, and
                 // every row is fetched again on the profile's own.
                 if tab.binding.is_some() {
-                    return Err(
-                        "this tab runs on the session of the database it is bound to, \
-                         and every row would be fetched on the connection's own.",
-                    );
+                    return Err(crate::i18n::t("export.bound_session"));
                 }
                 // Which statement Refresh would run: on a queue, the one
                 // behind the result the switcher shows.
@@ -196,13 +199,13 @@ impl Workspace {
                     Some((queue, finished))
                         if queue.lane(finished.start) != Some(queue.showing) =>
                     {
-                        return Err("these rows are one of several sets a batch returned.");
+                        return Err(crate::i18n::t("export.several_sets"));
                     }
                     Some((_, finished)) => finished.sql.clone(),
                     None => tab
                         .last_query
                         .clone()
-                        .ok_or("the statement behind these rows is not known.")?,
+                        .ok_or_else(|| crate::i18n::t("export.statement_unknown"))?,
                 };
                 Refetch {
                     sql,
@@ -211,7 +214,10 @@ impl Workspace {
                 }
             }
             Tab::Object(_) => {
-                let tab = profile.session.active_object().ok_or("the tab is gone.")?;
+                let tab = profile
+                    .session
+                    .active_object()
+                    .ok_or_else(|| crate::i18n::t("export.tab_gone"))?;
                 let ObjectBody::Relation {
                     sort,
                     filter,
@@ -219,7 +225,7 @@ impl Workspace {
                     ..
                 } = &tab.body
                 else {
-                    return Err("this tab has no rows of a relation.");
+                    return Err(crate::i18n::t("export.no_relation_rows"));
                 };
                 let key = match structure {
                     StructureState::Loaded(structure) => structure.row_key(),
@@ -235,10 +241,10 @@ impl Workspace {
     }
 
     /// `refetch`, or why this connection may not run it now.
-    fn cleared(&self, refetch: Refetch) -> Result<Refetch, &'static str> {
-        let profile = self.profile().ok_or("the connection is gone.")?;
+    fn cleared(&self, refetch: Refetch) -> Result<Refetch, String> {
+        let profile = self.profile().ok_or_else(|| crate::i18n::t("export.connection_gone"))?;
         if profile.session.exporting.is_some() {
-            return Err("an export of every row is already running on this connection.");
+            return Err(crate::i18n::t("export.already_running"));
         }
         match refetch_refusal(
             profile.config.engine(),
@@ -437,7 +443,7 @@ impl Workspace {
         };
         let engine = profile.config.engine();
         let refusal = match &profile.session.exporting {
-            Some(_) => Some("an export of every row is already running on this connection."),
+            Some(_) => Some(crate::i18n::t("export.already_running")),
             None => refetch_refusal(
                 engine,
                 &refetch,
@@ -447,9 +453,14 @@ impl Workspace {
             ),
         };
         let routed = profile.route(refetch.binding.clone());
-        let refusal = refusal.or((!routed.is_available()).then_some("the connection is not open."));
+        let refusal = refusal.or_else(|| {
+            (!routed.is_available()).then(|| crate::i18n::t("export.connection_not_open"))
+        });
         if let Some(reason) = refusal {
-            profile.session.notice = Some(format!("All rows were not exported: {reason}"));
+            profile.session.notice = Some(crate::i18n::t_replace(
+                "export.all_failed",
+                &[("{reason}", &reason)],
+            ));
             cx.notify();
             return;
         }
@@ -611,23 +622,31 @@ impl Workspace {
         let pending = profile.session.pending_export.as_ref()?;
         let syntax = profile.config.engine().syntax();
         let code = fonts(cx).editor.clone();
-        let shown = format!(
-            "Export {} {} Shown",
-            group_thousands(pending.showing as u64),
-            if pending.showing == 1 { "Row" } else { "Rows" }
+        let noun = if pending.showing == 1 {
+            crate::i18n::t("export.row")
+        } else {
+            crate::i18n::t("export.rows")
+        };
+        let shown = crate::i18n::t_replace(
+            "export.shown",
+            &[
+                ("{count}", &group_thousands(pending.showing as u64)),
+                ("{noun}", &noun),
+            ],
         );
         let (note, sql) = match &pending.every_row {
             Ok(refetch) => (
-                "Export All Rows runs this statement again, without the row limit, on a \
-                 connection of its own, and writes each row as it arrives."
-                    .to_string(),
+                crate::i18n::t("export.all_runs_again"),
                 Some(code_lines(
                     &refetch.sql,
                     syntax,
                     &cx.theme().highlight_theme,
                 )),
             ),
-            Err(reason) => (format!("All rows cannot be exported: {reason}"), None),
+            Err(reason) => (
+                crate::i18n::t_replace("export.all_cannot", &[("{reason}", reason)]),
+                None,
+            ),
         };
         let all = pending.every_row.is_ok();
         let workspace = cx.entity().downgrade();
@@ -649,7 +668,7 @@ impl Workspace {
                 .justify_center()
                 .child(
                     dialog(t)
-                        .child(section_label(t, "Export"))
+                        .child(section_label(t, &crate::i18n::t("export.section")))
                         .child(muted(pending.situation.clone()))
                         .child(muted(note))
                         // The statement itself, as the run prompt shows it:
@@ -678,7 +697,7 @@ impl Workspace {
                                         if all { 2 } else { 1 },
                                         button(
                                             "cancel-pending-export",
-                                            "Cancel",
+                                            crate::i18n::t("dialog.button.cancel"),
                                             Tone::Quiet,
                                             Control::Standard,
                                             t,
@@ -720,7 +739,7 @@ impl Workspace {
                                         0,
                                         button(
                                             "export-all",
-                                            "Export All Rows",
+                                            crate::i18n::t("export.all_rows"),
                                             Tone::Primary,
                                             Control::Standard,
                                             t,
@@ -771,12 +790,12 @@ fn relation_refetch(
     filter: &str,
     sort: &[SortKey],
     key: &[String],
-) -> Result<Refetch, &'static str> {
+) -> Result<Refetch, String> {
     let sql = relation_sql(engine, schema, relation, filter, sort, None, 0);
     let sql = sql::is_generated_select(engine, &sql)
         .then(|| sql::paged(engine, &sql, key))
         .flatten()
-        .ok_or("dbdelve cannot read this tab's filter as one query.")?;
+        .ok_or_else(|| crate::i18n::t("export.filter_unreadable"))?;
     Ok(Refetch {
         sql,
         generated: true,
@@ -812,35 +831,32 @@ pub(crate) fn refetch_refusal(
     mode: Mode,
     confirmed: &[Destructive],
     in_turn: bool,
-) -> Option<&'static str> {
+) -> Option<String> {
     let sql = refetch.sql.as_str();
     let verdict = sql::classify(engine, sql);
     if !refetch.generated {
         if verdict.destructive.contains(&Destructive::Unreadable) {
-            return Some("dbdelve can't parse the statement, so it can't tell that it only reads.");
+            return Some(crate::i18n::t("export.cant_parse"));
         }
         if verdict.mode != Mode::ReadOnly
             || !verdict.destructive.is_empty()
             || !sql::rerunnable(engine, sql)
         {
-            return Some("the statement writes, and running it again would write again.");
+            return Some(crate::i18n::t("export.writes"));
         }
         if !sql::plain_read(engine, sql) {
-            return Some("the statement reads or changes what only its own session holds.");
+            return Some(crate::i18n::t("export.session_local"));
         }
         // One statement, as both parsers count: a file holds one result set.
         if !sql::stoppable(engine, sql) {
-            return Some("more than one statement ran together to produce these rows.");
+            return Some(crate::i18n::t("export.multi_statement"));
         }
     }
     if sql::gate(&verdict, mode, confirmed).is_some() {
-        return Some("this connection's mode would stop the statement.");
+        return Some(crate::i18n::t("export.mode_stops"));
     }
     if in_turn {
-        return Some(
-            "this connection has a transaction open or changed session settings, which a \
-             connection of its own would not see.",
-        );
+        return Some(crate::i18n::t("export.in_turn"));
     }
     None
 }
@@ -859,27 +875,28 @@ fn log_export(format: FileAs, ended: Result<usize, &Ended>) {
 /// What a finished export says it wrote: its rows, or, where it wrote none
 /// by design (`rows` is `None`), the structure it wrote instead.
 fn exported(rows: Option<usize>, format: FileAs, path: &Path) -> String {
+    let n = group_thousands(rows.unwrap_or(0) as u64);
     let what = match rows {
-        Some(rows) => format!(
-            "{} {}",
-            group_thousands(rows as u64),
-            if rows == 1 { "row" } else { "rows" }
-        ),
-        None => "the structure".to_string(),
+        Some(1) => crate::i18n::t_replace("export.row_one", &[("{n}", &n)]),
+        Some(_) => crate::i18n::t_replace("export.row_many", &[("{n}", &n)]),
+        None => crate::i18n::t("export.the_structure"),
     };
-    format!(
-        "Exported {what} as {} to {}.",
-        format.extension().to_uppercase(),
-        path.display()
+    crate::i18n::t_replace(
+        "export.done",
+        &[
+            ("{what}", &what),
+            ("{format}", &format.extension().to_uppercase()),
+            ("{path}", &path.display().to_string()),
+        ],
     )
 }
 
 impl Ended {
     pub(super) fn notice(&self, path: &Path) -> String {
         match self {
-            Ended::Cancelled => format!(
-                "The export was cancelled. Nothing was written to {}.",
-                path.display()
+            Ended::Cancelled => crate::i18n::t_replace(
+                "export.cancelled_path",
+                &[("{path}", &path.display().to_string())],
             ),
             Ended::Failed(error) => error.clone(),
         }
@@ -887,7 +904,15 @@ impl Ended {
 }
 
 pub(super) fn could_not_write(path: &Path) -> impl Fn(io::Error) -> Ended + '_ {
-    move |error| Ended::Failed(format!("Could not write {}: {error}", path.display()))
+    move |error| {
+        Ended::Failed(crate::i18n::t_replace(
+            "export.could_not_write",
+            &[
+                ("{path}", &path.display().to_string()),
+                ("{error}", &error.to_string()),
+            ],
+        ))
+    }
 }
 
 /// Write a file through a hidden sibling, renamed onto `path` only once
@@ -1076,7 +1101,7 @@ fn stream(
             let own = stops.get_or_init(|| own);
             if progress.cancelled.load(Ordering::Relaxed) {
                 return Err(DbError {
-                    message: "Cancelled before it was sent.".into(),
+                    message: crate::i18n::t("export.cancelled_before_sent").into(),
                     position: None,
                 });
             }
@@ -1134,7 +1159,7 @@ fn stream(
         }
         if result.stopped.is_some() {
             return Err(Ended::Failed(
-                "The statement was stopped before it finished, so nothing was written.".into(),
+                crate::i18n::t("export.stopped_nothing").into(),
             ));
         }
         // ponytail: MongoDB and Redis push nothing to a feed, so their rows
@@ -1266,9 +1291,7 @@ mod round_trip;
 fn export_moved_refusal(listed: Option<&str>, active: Option<String>) -> Option<String> {
     let listed = listed?;
     (active.as_deref() != Some(listed)).then(|| {
-        format!(
-            "Nothing was exported: the row is in {listed}, and the connection is no longer on it."
-        )
+        crate::i18n::t_replace("export.db_moved", &[("{listed}", listed)])
     })
 }
 
@@ -1280,14 +1303,24 @@ mod tests {
 
     #[test]
     fn an_export_of_the_structure_alone_counts_no_rows() {
+        crate::i18n::apply(crate::i18n::LanguagePreference::English);
         let path = Path::new("schema.sql");
         assert_eq!(
             exported(Some(1_234), FileAs::Inserts, path),
-            "Exported 1,234 rows as SQL to schema.sql."
+            crate::i18n::english("export.done")
+                .replace(
+                    "{what}",
+                    &crate::i18n::english("export.row_many").replace("{n}", "1,234"),
+                )
+                .replace("{format}", "SQL")
+                .replace("{path}", "schema.sql")
         );
         assert_eq!(
             exported(None, FileAs::Inserts, path),
-            "Exported the structure as SQL to schema.sql."
+            crate::i18n::english("export.done")
+                .replace("{what}", &crate::i18n::english("export.the_structure"))
+                .replace("{format}", "SQL")
+                .replace("{path}", "schema.sql")
         );
     }
 
@@ -1358,6 +1391,7 @@ mod tests {
 
     #[test]
     fn every_row_is_fetched_again_only_for_a_lone_plain_read_on_a_fresh_session() {
+        crate::i18n::apply(crate::i18n::LanguagePreference::English);
         let refused = |sql: &str, mode: Mode, in_turn: bool| {
             refetch_refusal(Engine::Postgres, &query(sql), mode, &[], in_turn)
         };

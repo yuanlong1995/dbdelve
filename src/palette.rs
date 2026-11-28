@@ -1915,7 +1915,7 @@ impl Palette {
                                         Control::Inline,
                                         t,
                                     )
-                                    .tooltip("Actions")
+                                    .tooltip(crate::i18n::t("tooltip.actions"))
                                     .on_click(cx.listener(
                                         move |palette, _: &ClickEvent, _, cx| {
                                             cx.stop_propagation();
@@ -1983,7 +1983,7 @@ impl Palette {
     /// History's filter and order, as pills under the scopes: the same control
     /// as a scope, since each is one choice of a few made at a glance.
     fn render_history_bar(&self, t: Theme, cx: &mut Context<Self>) -> impl IntoElement {
-        let label = |text: &'static str| {
+        let label = |text: SharedString| {
             div()
                 .text_size(px(layout::chrome(layout::TEXT_XS)))
                 .text_color(t.text_muted)
@@ -2045,7 +2045,7 @@ impl Palette {
                     .flex()
                     .items_center()
                     .gap(px(layout::SPACE_XS))
-                    .child(label("Status"))
+                    .child(label("Status".into()))
                     .children(statuses),
             )
             .child(
@@ -2053,7 +2053,7 @@ impl Palette {
                     .flex()
                     .items_center()
                     .gap(px(layout::SPACE_XS))
-                    .child(label("Sort"))
+                    .child(label(crate::i18n::t("palette.sort").into()))
                     .children(orders),
             )
     }
@@ -2061,14 +2061,14 @@ impl Palette {
     fn render_empty(&self, t: Theme) -> impl IntoElement {
         let (title, line) = match self.mode {
             Mode::NameProject(_) => match self.naming.as_ref().and_then(|n| n.refusal.clone()) {
-                Some(refusal) => ("Pick another name".to_string(), refusal),
+                Some(refusal) => (crate::i18n::t("palette.empty.pick_name"), refusal),
                 None => (
-                    "Name the project".to_string(),
-                    "Type its name, then press Enter.".to_string(),
+                    crate::i18n::t("palette.empty.name_project"),
+                    crate::i18n::t("palette.empty.name_project_hint"),
                 ),
             },
             Mode::ImportTheme(source, side) if self.items.is_empty() => (
-                "No themes found".to_string(),
+                crate::i18n::t("palette.empty.no_themes"),
                 match side {
                     Some(side) => format!(
                         "{} has no {} themes on this machine.",
@@ -2083,8 +2083,11 @@ impl Palette {
                 crate::i18n::t("palette.empty.loading_objects_hint"),
             ),
             Mode::Search(Scope::History) if self.history.status != HistoryStatus::All => (
-                format!("No {} runs", self.history.status.title().to_lowercase()),
-                "Show All to see every statement.".to_string(),
+                crate::i18n::t_replace(
+                    "palette.empty.no_history",
+                    &[("{status}", &self.history.status.title().to_lowercase())],
+                ),
+                crate::i18n::t("palette.empty.show_all_history"),
             ),
             Mode::Search(Scope::Connections) if self.import_pending => (
                 crate::i18n::t("palette.empty.connections_hold"),
@@ -2171,7 +2174,7 @@ impl Palette {
                     .when(in_history, |hints| {
                         hints
                             .child(footer_hint(&[history_filter], "Status", t))
-                            .child(footer_hint(&[history_sort], "Sort", t))
+                            .child(footer_hint(&[history_sort], crate::i18n::t("palette.sort"), t))
                     }),
             )
             .child(footer_hint(&[close], "Close", t))
@@ -2363,7 +2366,8 @@ fn scope_pill(
         .child(label)
 }
 
-fn footer_hint(chords: &[Option<&str>], label: &'static str, t: Theme) -> impl IntoElement {
+fn footer_hint(chords: &[Option<&str>], label: impl Into<SharedString>, t: Theme) -> impl IntoElement {
+    let label = label.into();
     div()
         .flex()
         .items_center()
@@ -2406,7 +2410,7 @@ fn search_items(workspace: &Workspace, profile: &Profile, cx: &App) -> Vec<Item>
 /// saved query.
 fn query_items(profile: &Profile) -> Vec<Item> {
     let saved = saved_query_icon(profile.config.engine().syntax());
-    let scratch = Item::new("Scratch query", icon::SCRATCH_QUERY, Command::OpenScratch)
+    let scratch = Item::new(crate::i18n::t("palette.scratch_query"), icon::SCRATCH_QUERY, Command::OpenScratch)
         .hint("scratch")
         .scope(Scope::Queries);
     let listed = profile.listed_files();
@@ -2552,7 +2556,9 @@ pub fn without_a_connection(mode: Mode, profiles: bool, unavailable: bool) -> Op
     }
 }
 
-const NO_PROJECT: &str = "No project";
+fn no_project_label() -> String {
+    crate::i18n::t("palette.no_project")
+}
 const PROJECTS: &str = "Projects";
 const MANAGE: &str = "Manage";
 
@@ -2620,14 +2626,14 @@ fn connection_items(workspace: &Workspace) -> Vec<Item> {
         workspace.active,
     ));
     items.push(
-        Item::new("New connection…", icon::PLUS, Command::NewConnection)
+        Item::new(crate::i18n::t("palette.cmd.new_connection"), icon::PLUS, Command::NewConnection)
             .keys(chord_for("new_connection", overrides))
             .scope(Scope::Connections)
             .group(Group::Named(MANAGE.into()))
             .beyond_all(),
     );
     items.push(
-        Item::new("New project…", icon::ADD_TO_PROJECT, Command::NewProject)
+        Item::new(crate::i18n::t("palette.cmd.new_project"), icon::ADD_TO_PROJECT, Command::NewProject)
             .keys(chord_for("new_project", overrides))
             .scope(Scope::Connections)
             .group(Group::Named(MANAGE.into()))
@@ -2641,7 +2647,7 @@ fn disconnect_row(front: Option<&str>) -> Option<Item> {
     let name = front?;
     Some(
         Item::new(
-            format!("Disconnect from {name}"),
+            crate::i18n::t_replace("palette.disconnect_from", &[("{name}", name)]),
             icon::DISCONNECT,
             Command::Disconnect,
         )
@@ -2678,7 +2684,7 @@ fn listed_connections(
         let header = match group {
             Some(at) => Group::Project(at, projects[at].name.clone().into()),
             None if projects.is_empty() => Group::Bare,
-            None => Group::Named(NO_PROJECT.into()),
+            None => Group::Named(no_project_label().into()),
         };
         if let Some(at) = group {
             let held = project_of.iter().filter(|of| **of == group).count();
@@ -2738,7 +2744,7 @@ fn listed_connections(
             let name = &projects[at].name;
             items.push(
                 Item::new(
-                    format!("New connection in {name}…"),
+                    crate::i18n::t_replace("palette.new_connection_in", &[("{name}", name)]),
                     icon::PLUS,
                     Command::NewConnectionIn(Some(name.clone())),
                 )
@@ -2769,7 +2775,7 @@ fn connection_action_items(workspace: &Workspace, index: usize) -> Vec<Item> {
     if Some(index) != workspace.active {
         items.push(
             row(
-                format!("Switch to {name}"),
+                crate::i18n::t_replace("palette.switch_to", &[("{name}", name)]),
                 profile.config.target().logo(),
                 Command::SwitchProfile(index),
                 CONNECTION,
@@ -2778,20 +2784,20 @@ fn connection_action_items(workspace: &Workspace, index: usize) -> Vec<Item> {
         );
     }
     items.push(row(
-        format!("Edit {name}…"),
+        crate::i18n::t_replace("palette.edit_name", &[("{name}", name)]),
         icon::RENAME,
         Command::EditConnection(index),
         CONNECTION,
     ));
     items.push(row(
-        format!("Duplicate {name}…"),
+        crate::i18n::t_replace("palette.duplicate_name", &[("{name}", name)]),
         icon::COPY,
         Command::DuplicateConnection(index),
         CONNECTION,
     ));
     if !workspace.projects.is_empty() {
         items.push(row(
-            format!("Move {name} to a project…"),
+            crate::i18n::t_replace("palette.move_name", &[("{name}", name)]),
             icon::ADD_TO_PROJECT,
             Command::ChooseProject(index),
             CONNECTION,
@@ -2799,14 +2805,20 @@ fn connection_action_items(workspace: &Workspace, index: usize) -> Vec<Item> {
     }
     if let Some(at) = project {
         items.push(row(
-            format!("Remove {name} from {}", workspace.projects[at].name),
+            crate::i18n::t_replace(
+                "palette.remove_from",
+                &[
+                    ("{name}", name),
+                    ("{project}", workspace.projects[at].name.as_str()),
+                ],
+            ),
             icon::LEAVE_PROJECT,
             Command::MoveToProject(index, None),
             CONNECTION,
         ));
     }
     items.push(row(
-        format!("Remove {name}…"),
+        crate::i18n::t_replace("palette.remove_name", &[("{name}", name)]),
         icon::DELETE,
         Command::Confirm(Target::Connection(index)),
         CONNECTION,
@@ -2829,17 +2841,17 @@ fn project_action_items(at: usize, project: &StoredProject, group: Group) -> Vec
     let hint = |here: bool| if here { "current" } else { "" };
     [
         Item::new(
-            format!("New connection in {name}…"),
+            crate::i18n::t_replace("palette.new_connection_in", &[("{name}", name)]),
             icon::PLUS,
             Command::NewConnectionIn(Some(name.to_string())),
         ),
         Item::new(
-            format!("Rename {name}…"),
+            crate::i18n::t_replace("palette.rename_name", &[("{name}", name)]),
             icon::RENAME,
             Command::NameProject(Some(at)),
         ),
         Item::new(
-            format!("Delete {name}…"),
+            crate::i18n::t_replace("palette.delete_name", &[("{name}", name)]),
             icon::DELETE,
             Command::Confirm(Target::Project(at)),
         ),
@@ -2894,7 +2906,7 @@ fn move_items(index: usize, id: &str, projects: &[StoredProject]) -> Vec<Item> {
     let hint = |here: bool| if here { "current" } else { "" };
     std::iter::once(
         Item::new(
-            NO_PROJECT,
+            crate::i18n::t("palette.no_project"),
             icon::LEAVE_PROJECT,
             Command::MoveToProject(index, None),
         )
@@ -2929,9 +2941,9 @@ fn import_project_items(workspace: &Workspace) -> Vec<Item> {
                 ""
             };
             let (label, icon) = match &project {
-                None => (NO_PROJECT.to_string(), icon::LEAVE_PROJECT),
+                None => (crate::i18n::t("palette.no_project"), icon::LEAVE_PROJECT),
                 Some(name) if workspace.import_makes(&project) => {
-                    (format!("{name} (new project)"), icon::PLUS)
+                    (crate::i18n::t_replace("palette.new_project_label", &[("{name}", name)]), icon::PLUS)
                 }
                 Some(name) => (name.clone(), icon::PROJECT),
             };
@@ -3467,7 +3479,7 @@ fn row_limit_items(session: &Session) -> Vec<Item> {
         None => "Custom…".to_string(),
     };
     std::iter::once(
-        Item::new("No limit", icon::TABLE, Command::SetRowLimit(None)).hint(current(None)),
+        Item::new(crate::i18n::t("palette.no_limit"), icon::TABLE, Command::SetRowLimit(None)).hint(current(None)),
     )
     .chain(ROW_LIMITS.into_iter().map(|rows| {
         Item::new(
@@ -3575,7 +3587,12 @@ fn update_items(update: &update::Update) -> Vec<Item> {
     }
 }
 
-fn command(label: &str, icon: &'static str, command: Command, group: &'static str) -> Item {
+fn command(
+    label: impl Into<String>,
+    icon: &'static str,
+    command: Command,
+    group: &'static str,
+) -> Item {
     Item::new(label, icon, command).group(Group::Named(group.into()))
 }
 
@@ -3590,7 +3607,7 @@ fn starting_items(workspace: &Workspace) -> Vec<Item> {
     let mut items = vec![
         with_chord(
             command(
-                "New connection…",
+                crate::i18n::t("palette.cmd.new_connection"),
                 icon::PLUS,
                 Command::NewConnection,
                 CONNECTION,
@@ -3606,7 +3623,7 @@ fn starting_items(workspace: &Workspace) -> Vec<Item> {
         ),
         with_chord(
             command(
-                "New project…",
+                crate::i18n::t("palette.cmd.new_project"),
                 icon::ADD_TO_PROJECT,
                 Command::NewProject,
                 CONNECTION,
@@ -4253,7 +4270,7 @@ fn command_items(workspace: &Workspace, profile: &Profile, cx: &App) -> Vec<Item
                 Command::PickRowLimit,
                 ROWS,
             )
-            .hint(limit.map_or_else(|| "No limit".to_string(), rows_label)),
+            .hint(limit.map_or_else(|| crate::i18n::t("palette.no_limit"), rows_label)),
         );
     }
 
@@ -5705,8 +5722,16 @@ mod tests {
     }
 
     fn with_manage(mut items: Vec<Item>) -> Vec<Item> {
-        items.push(item("New connection…", Scope::Connections, MANAGE));
-        items.push(item("New project…", Scope::Connections, MANAGE));
+        items.push(item(
+            &crate::i18n::english("palette.cmd.new_connection"),
+            Scope::Connections,
+            MANAGE,
+        ));
+        items.push(item(
+            &crate::i18n::english("palette.cmd.new_project"),
+            Scope::Connections,
+            MANAGE,
+        ));
         items
     }
 
@@ -5720,25 +5745,27 @@ mod tests {
 
     #[test]
     fn the_connections_scope_is_a_tree_of_projects_with_manage_below() {
+        crate::i18n::apply(crate::i18n::LanguagePreference::English);
         let (listed, projects) = connections();
         let items = with_manage(listed_connections(&listed, &projects, Some(0)));
         let (rows, lead) = tree_of(&items, "", &[]);
+        let empty = crate::i18n::english("palette.new_connection_in").replace("{name}", "Empty");
         assert_eq!(
             rows,
             [
-                "# No project",
-                "Scratch",
-                "# Projects",
-                "Billing",
-                "| Orders",
-                "| Ledger",
-                "Empty",
-                "| New connection in Empty…",
-                "Analytics",
-                "| Warehouse",
-                "# Manage",
-                "New connection…",
-                "New project…"
+                format!("# {}", crate::i18n::english("palette.no_project")),
+                "Scratch".into(),
+                "# Projects".into(),
+                "Billing".into(),
+                "| Orders".into(),
+                "| Ledger".into(),
+                "Empty".into(),
+                format!("| {empty}"),
+                "Analytics".into(),
+                "| Warehouse".into(),
+                "# Manage".into(),
+                crate::i18n::english("palette.cmd.new_connection"),
+                crate::i18n::english("palette.cmd.new_project"),
             ]
         );
         assert_eq!(lead.as_deref(), Some("Scratch"));
@@ -5750,6 +5777,7 @@ mod tests {
 
     #[test]
     fn disconnect_heads_the_tree_only_with_a_connection_in_front_and_never_opens_selected() {
+        crate::i18n::apply(crate::i18n::LanguagePreference::English);
         let (listed, projects) = connections();
         let tree = listed_connections(&listed, &projects, None);
         assert!(disconnect_row(None).is_none());
@@ -5761,19 +5789,25 @@ mod tests {
                 .chain(listed_connections(&listed, &projects, Some(0)))
                 .collect(),
         );
+        let disconnect =
+            crate::i18n::english("palette.disconnect_from").replace("{name}", "Orders");
         let (rows, lead) = tree_of(&items, "", &[]);
         assert_eq!(
             rows[..3],
-            ["Disconnect from Orders", "# No project", "Scratch"]
+            [
+                disconnect.clone(),
+                format!("# {}", crate::i18n::english("palette.no_project")),
+                "Scratch".into(),
+            ]
         );
         assert_eq!(lead.as_deref(), Some("Scratch"));
         // Its label holds the name, and the connection's own row is the one
         // typing the name opens on.
         let (rows, lead) = tree_of(&items, "orders", &[]);
-        assert_eq!(rows[0], "Disconnect from Orders");
+        assert_eq!(rows[0], disconnect);
         assert_eq!(lead.as_deref(), Some("Orders"));
         let (_, lead) = tree_of(&items, "disconnect", &[]);
-        assert_eq!(lead.as_deref(), Some("Disconnect from Orders"));
+        assert_eq!(lead.as_deref(), Some(disconnect.as_str()));
         assert!(!items[0].in_all);
     }
 
@@ -5862,13 +5896,18 @@ mod tests {
 
     #[test]
     fn an_empty_project_holds_one_row_that_adds_a_connection_to_it() {
+        crate::i18n::apply(crate::i18n::LanguagePreference::English);
         let (listed, projects) = connections();
         let items = listed_connections(&listed, &projects, Some(0));
         let (rows, _) = tree_of(&items, "empty", &[]);
-        assert_eq!(rows, ["# Projects", "Empty", "| New connection in Empty…"]);
+        let empty = crate::i18n::english("palette.new_connection_in").replace("{name}", "Empty");
+        assert_eq!(
+            rows,
+            ["# Projects".into(), "Empty".into(), format!("| {empty}")]
+        );
         let child = items
             .iter()
-            .find(|item| item.label == "New connection in Empty…")
+            .find(|item| item.label == empty)
             .unwrap();
         assert!(matches!(
             &child.command,
@@ -5980,6 +6019,7 @@ mod tests {
         let billing = items.iter().find(|item| item.label == "Billing").unwrap();
         assert!(matches!(billing.command, Command::ToggleProject(0)));
         assert!(!billing.in_all);
+        crate::i18n::apply(crate::i18n::LanguagePreference::English);
         let actions: Vec<String> = project_action_items(0, &project("Billing", &[]), Group::Bare)
             .into_iter()
             .map(|item| item.label)
@@ -5987,15 +6027,15 @@ mod tests {
         assert_eq!(
             actions,
             [
-                "New connection in Billing…",
-                "Rename Billing…",
-                "Delete Billing…",
-                "Sidebar in Billing: follow the setting",
-                "Sidebar in Billing: the connection in front",
-                "Sidebar in Billing: every connection",
-                "Connections in Billing: follow the setting",
-                "Connections in Billing: only this project",
-                "Connections in Billing: every project",
+                crate::i18n::english("palette.new_connection_in").replace("{name}", "Billing"),
+                crate::i18n::english("palette.rename_name").replace("{name}", "Billing"),
+                crate::i18n::english("palette.delete_name").replace("{name}", "Billing"),
+                "Sidebar in Billing: follow the setting".into(),
+                "Sidebar in Billing: the connection in front".into(),
+                "Sidebar in Billing: every connection".into(),
+                "Connections in Billing: follow the setting".into(),
+                "Connections in Billing: only this project".into(),
+                "Connections in Billing: every project".into(),
             ]
         );
         assert!(waits_for_import(
@@ -6026,19 +6066,20 @@ mod tests {
 
     #[test]
     fn a_connection_moves_to_no_project_or_any_project_its_own_marked() {
+        crate::i18n::apply(crate::i18n::LanguagePreference::English);
         let (_, projects) = connections();
         let items = move_items(2, "ledger", &projects);
-        let rows: Vec<(&str, &str)> = items
+        let rows: Vec<(String, &str)> = items
             .iter()
-            .map(|item| (item.label.as_str(), item.hint.as_ref()))
+            .map(|item| (item.label.clone(), item.hint.as_ref()))
             .collect();
         assert_eq!(
             rows,
             [
-                ("No project", ""),
-                ("Billing", "current"),
-                ("Empty", ""),
-                ("Analytics", "")
+                (crate::i18n::english("palette.no_project"), ""),
+                ("Billing".into(), "current"),
+                ("Empty".into(), ""),
+                ("Analytics".into(), "")
             ]
         );
         assert!(matches!(
@@ -6130,11 +6171,18 @@ mod tests {
     fn with_no_projects_the_connections_get_a_header_beside_manage() {
         let (mut listed, _) = connections();
         listed.push(listed_newsroom());
+        crate::i18n::apply(crate::i18n::LanguagePreference::English);
+        let new_connection = crate::i18n::english("palette.cmd.new_connection");
         let mut items = listed_connections(&listed, &[], Some(0));
-        items.push(item("New connection…", Scope::Connections, MANAGE));
+        items.push(item(&new_connection, Scope::Connections, MANAGE));
         assert_eq!(
             arranged(&items, Some(Scope::Connections), "new", &[]),
-            ["# Connections", "Newsroom", "# Manage", "New connection…"]
+            [
+                "# Connections".into(),
+                "Newsroom".into(),
+                "# Manage".into(),
+                new_connection,
+            ]
         );
         assert_eq!(
             arranged(&items, Some(Scope::Connections), "newsroom", &[]),
@@ -6148,26 +6196,31 @@ mod tests {
 
     #[test]
     fn a_project_named_like_a_group_stays_a_group_of_its_own() {
+        crate::i18n::apply(crate::i18n::LanguagePreference::English);
         let (listed, _) = connections();
         let projects = [
-            project(NO_PROJECT, &["ledger"]),
+            project("No project", &["ledger"]),
             project(MANAGE, &["warehouse"]),
         ];
         let mut items = listed_connections(&listed, &projects, Some(0));
-        items.push(item("New connection…", Scope::Connections, MANAGE));
+        items.push(item(
+            crate::i18n::english("palette.cmd.new_connection"),
+            Scope::Connections,
+            MANAGE,
+        ));
         assert_eq!(
             arranged(&items, Some(Scope::Connections), "", &[]),
             [
-                "# No project",
-                "Orders",
-                "Scratch",
-                "# Projects",
-                "No project",
-                "Ledger",
-                "Manage",
-                "Warehouse",
-                "# Manage",
-                "New connection…"
+                format!("# {}", crate::i18n::english("palette.no_project")),
+                "Orders".into(),
+                "Scratch".into(),
+                "# Projects".into(),
+                "No project".into(),
+                "Ledger".into(),
+                "Manage".into(),
+                "Warehouse".into(),
+                "# Manage".into(),
+                crate::i18n::english("palette.cmd.new_connection"),
             ]
         );
     }
@@ -6190,8 +6243,16 @@ mod tests {
         let mut items = listed_connections(&listed, &projects, Some(0));
         items.extend([
             Item::new("Run query", icon::RUN, Command::RunQuery),
-            Item::new("New connection…", icon::PLUS, Command::NewConnection),
-            Item::new("New project…", icon::PLUS, Command::NewProject),
+            Item::new(
+                crate::i18n::t("palette.cmd.new_connection"),
+                icon::PLUS,
+                Command::NewConnection,
+            ),
+            Item::new(
+                crate::i18n::t("palette.cmd.new_project"),
+                icon::PLUS,
+                Command::NewProject,
+            ),
             Item::new(
                 "Switch connection…",
                 icon::DATABASE,
@@ -6224,8 +6285,14 @@ mod tests {
             ),
         ]);
         items.retain(|item| !waits_for_import(item.scope, &item.command));
-        let left: Vec<&str> = items.iter().map(|item| item.label.as_str()).collect();
-        assert_eq!(left, ["Run query", "New connection…"]);
+        let left: Vec<String> = items.iter().map(|item| item.label.clone()).collect();
+        assert_eq!(
+            left,
+            [
+                "Run query".into(),
+                crate::i18n::english("palette.cmd.new_connection"),
+            ]
+        );
     }
 
     #[test]

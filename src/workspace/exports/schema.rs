@@ -24,7 +24,7 @@ impl Workspace {
         };
         let engine = profile.config.engine();
         let refusal = match &profile.session.exporting {
-            Some(_) => Some("an export of every row is already running on this connection."),
+            Some(_) => Some(crate::i18n::t("export.already_running")),
             None => request.tables.iter().find_map(|table| {
                 match relation_refetch(engine, &schema, table, "", &[], &[]) {
                     Ok(refetch) => refetch_refusal(
@@ -41,9 +41,14 @@ impl Workspace {
         // The schema is the connection's own database's: the explorer offers
         // the export on no other.
         let routed = profile.route(None);
-        let refusal = refusal.or((!routed.is_available()).then_some("the connection is not open."));
+        let refusal = refusal.or_else(|| {
+            (!routed.is_available()).then(|| crate::i18n::t("export.connection_not_open"))
+        });
         if let Some(reason) = refusal {
-            profile.session.notice = Some(format!("The schema was not exported: {reason}"));
+            profile.session.notice = Some(crate::i18n::t_replace(
+                "export.schema_failed",
+                &[("{reason}", &reason)],
+            ));
             cx.notify();
             return;
         }

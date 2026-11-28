@@ -305,7 +305,7 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) {
         let target = action.target;
-        let input = cx.new(|cx| InputState::new(window, cx).placeholder("Rows"));
+        let input = cx.new(|cx| InputState::new(window, cx).placeholder(crate::i18n::t("placeholder.rows")));
         cx.subscribe_in(
             &input,
             window,
@@ -325,14 +325,17 @@ impl Workspace {
                             }
                             workspace.apply_row_limit(target, rows, window, cx);
                         }
-                        Ok(1..) | Err(std::num::IntErrorKind::PosOverflow) => workspace.note(
-                            format!(
-                                "A row limit is at most {}.",
-                                ui::group_thousands(explorer::MAX_ROW_LIMIT as u64)
-                            ),
-                            cx,
-                        ),
-                        _ => workspace.note("A row limit is a whole number above zero.".into(), cx),
+                        Ok(1..) | Err(std::num::IntErrorKind::PosOverflow) => {
+                            let max = ui::group_thousands(explorer::MAX_ROW_LIMIT as u64);
+                            workspace.note(
+                                crate::i18n::t_replace(
+                                    "notice.row_limit_max",
+                                    &[("{max}", &max)],
+                                ),
+                                cx,
+                            )
+                        }
+                        _ => workspace.note(crate::i18n::t("notice.row_limit_positive"), cx),
                     }
                 }
                 InputEvent::Blur => {
@@ -569,7 +572,7 @@ impl Workspace {
             .collect();
         if !profile.session.is_bound(tab) && session::runs_at_once(engine, profile.mode, &texts) {
             match profile.in_turn() {
-                Some(why) => profile.session.notice = Some(why.into()),
+                Some(why) => profile.session.notice = Some(why),
                 None => {
                     self.run_at_once(tab, text, statements, window, cx);
                     return;

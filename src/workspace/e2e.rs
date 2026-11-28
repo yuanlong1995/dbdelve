@@ -247,10 +247,10 @@ fn front_state(workspace: &Entity<Workspace>, cx: &mut VisualTestContext) -> Que
 fn front_review(
     workspace: &Entity<Workspace>,
     cx: &mut VisualTestContext,
-) -> Option<(&'static str, bool, Option<String>)> {
+) -> Option<(String, bool, Option<String>)> {
     workspace.read_with(cx, |workspace, _| {
         let review = workspace.profile()?.session.apply_review.as_ref()?;
-        Some((review.title, review.edits, review.error.clone()))
+        Some((review.title.clone(), review.edits, review.error.clone()))
     })
 }
 

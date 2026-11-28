@@ -164,7 +164,7 @@ impl Workspace {
             )
         })?;
         if !open {
-            self.note("No transaction is open on this connection.".into(), cx);
+            self.note(crate::i18n::t("notice.no_transaction"), cx);
             return None;
         }
         // The server would roll it back and answer as if it had committed.

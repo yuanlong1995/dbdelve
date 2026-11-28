@@ -523,11 +523,11 @@ impl Profile {
 
     /// Why a queue of reads on this connection runs in turn rather than at
     /// once, said to the user when one does.
-    pub(crate) fn in_turn(&self) -> Option<&'static str> {
+    pub(crate) fn in_turn(&self) -> Option<String> {
         if self.in_transaction {
-            Some("Ran one at a time: a transaction is open on this connection.")
+            Some(crate::i18n::t("session.ran_one_txn"))
         } else if self.session_changed {
-            Some("Ran one at a time: this connection's session settings were changed.")
+            Some(crate::i18n::t("session.ran_one_settings"))
         } else {
             None
         }
@@ -1427,7 +1427,7 @@ pub(crate) struct ApplyReview {
     /// What this panel is confirming. An `UPDATE` batch and an `INSERT` both
     /// arrive here, and a panel calling either of them "Apply edits" would be
     /// the confirmation lying about what it confirms.
-    pub(crate) title: &'static str,
+    pub(crate) title: String,
     pub(crate) sql: String,
     /// What the engine adds about running `sql`, one paragraph each.
     pub(crate) notes: Vec<String>,
@@ -1765,7 +1765,7 @@ pub(crate) struct PendingExport {
     /// What the tab is showing, in the dialog's words.
     pub(crate) situation: String,
     /// What Export All Rows runs, or why it is not offered.
-    pub(crate) every_row: Result<Refetch, &'static str>,
+    pub(crate) every_row: Result<Refetch, String>,
 }
 
 /// The statement an export of every row runs: a query tab's as the user
@@ -1847,7 +1847,9 @@ impl Session {
         cx: &mut Context<Workspace>,
     ) -> Self {
         let explorer_filter =
-            cx.new(|cx| InputState::new(window, cx).placeholder("Filter queries and objects…"));
+            cx.new(|cx| {
+                InputState::new(window, cx).placeholder(crate::i18n::t("placeholder.filter_queries"))
+            });
         cx.subscribe(&explorer_filter, {
             let id = id.clone();
             move |workspace, _, event: &InputEvent, cx| {
@@ -3763,7 +3765,10 @@ impl<G: Clone> Queue<G> {
                     // A set after the first has no statement of its own to be
                     // named after: one batch produced them all, and the chip
                     // says which of its results this is.
-                    sql: format!("Result {}", offset + 2),
+                    sql: crate::i18n::t_replace(
+                        "session.result_n",
+                        &[("{n}", &(offset + 2).to_string())],
+                    ),
                     start,
                     state: QueryState::Complete {
                         rows: set.total_rows(),
@@ -3843,7 +3848,7 @@ fn give_slot_back<G: PartialEq>(
     let borrowed = std::mem::replace(results, grid);
     let left = match std::mem::replace(query, state) {
         QueryState::Running { .. } | QueryState::Idle => QueryState::Failed(DbError {
-            message: "This result was interrupted. Run the statement again to see it.".into(),
+            message: crate::i18n::t("session.interrupted"),
             position: None,
         }),
         left => left,
@@ -5665,7 +5670,7 @@ mod tests {
     fn review_from(tab: Tab) -> ApplyReview {
         ApplyReview {
             tab,
-            title: "Apply edits",
+            title: crate::i18n::t("edit.apply_edits_title"),
             sql: "UPDATE t SET a = 1".into(),
             notes: Vec::new(),
             error: None,

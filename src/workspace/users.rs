@@ -1085,7 +1085,7 @@ impl Workspace {
     pub(super) fn review_role_change(
         &mut self,
         id: &str,
-        title: &'static str,
+        title: impl Into<String>,
         sql: String,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -1102,7 +1102,7 @@ impl Workspace {
             return Err(ROLE_CHANGE_RUNNING.into());
         }
         if !self.make_front(id, cx) {
-            return Err("The connection is not open.".into());
+            return Err(crate::i18n::t("notice.connection_not_open"));
         }
         // The gate every statement this tab writes passes (`AGENTS.md` rule
         // 2): failing it is a bug in dbdelve, not something the user typed.
@@ -1114,7 +1114,7 @@ impl Workspace {
         }
         self.activate_tab(Tab::Object(tab), window, cx);
         if !self.review_slot_free(Tab::Object(tab), true, window, cx) {
-            return Err("Run or close the statement up for review first.".into());
+            return Err(crate::i18n::t("grants.run_or_close"));
         }
         if let Some(profile) = self.profile_mut() {
             // What an earlier change left in the slot is not this one's.
@@ -1123,7 +1123,7 @@ impl Workspace {
             }
             profile.session.apply_review = Some(ApplyReview {
                 tab: Tab::Object(tab),
-                title,
+                title: title.into(),
                 notes: vec![
                     "A role change needs the Full connection mode. A password is sent as its \
                      SCRAM-SHA-256 hash, never as typed."

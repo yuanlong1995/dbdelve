@@ -161,7 +161,7 @@ impl Workspace {
     ) {
         let prefill = renaming.clone().unwrap_or_default();
         let input = cx.new(|cx| {
-            let mut input = InputState::new(window, cx).placeholder("Project name");
+            let mut input = InputState::new(window, cx).placeholder(crate::i18n::t("placeholder.project_name"));
             input.set_value(prefill, window, cx);
             input
         });

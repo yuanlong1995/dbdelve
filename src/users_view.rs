@@ -694,7 +694,11 @@ impl UsersView {
                     1,
                     div()
                         .text_color(t.text_muted)
-                        .child(if is_login(role) { "Login" } else { "Role" })
+                        .child(if is_login(role) {
+                            crate::i18n::t("users.login")
+                        } else {
+                            crate::i18n::t("form.field.role")
+                        })
                         .into_any_element(),
                 ))
                 .child(cell(
@@ -782,7 +786,7 @@ impl UsersView {
                     div()
                         .text_size(px(layout::chrome(layout::TEXT_SM)))
                         .text_color(t.text_muted)
-                        .child("No login or role picked."),
+                        .child(crate::i18n::t("users.no_pick")),
                 )
                 .into_any_element();
         };
@@ -830,7 +834,7 @@ impl UsersView {
         let reach = match &self.reach {
             Some(Loaded::Ready(reach)) => reach_sentence(role, reach),
             Some(Loaded::Failed(message)) => format!("Could not read the grants: {message}"),
-            Some(Loaded::Loading) | None => "Reading the grants…".into(),
+            Some(Loaded::Loading) | None => crate::i18n::t("grants.reading"),
         };
         let name = role.name.clone();
         let actions = role_actions(role, self.edits);
@@ -968,7 +972,7 @@ impl UsersView {
             _ => {
                 return body
                     .text_color(t.text_muted)
-                    .child("Reading the reports…")
+                    .child(crate::i18n::t("users.reading_reports"))
                     .into_any_element();
             }
         };
@@ -990,7 +994,7 @@ impl UsersView {
                 .border_color(t.border)
                 .bg(t.panel_glass())
                 .debug_selector({
-                    let title = card.title;
+                    let title = card.title.clone();
                     move || format!("users-report-{title}")
                 })
                 .child(
@@ -1037,7 +1041,7 @@ impl UsersView {
                     .mt(px(layout::SPACE_LG))
                     .text_size(px(layout::chrome(layout::TEXT_SM)))
                     .text_color(t.text_muted)
-                    .child("Read from the server's own catalogs. Export any report as CSV."),
+                    .child(crate::i18n::t("users.reports_hint")),
             )
             .into_any_element()
     }
@@ -1046,7 +1050,7 @@ impl UsersView {
 /// One card of the Reports.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ReportCard {
-    pub title: &'static str,
+    pub title: String,
     pub count: String,
     pub detail: String,
     pub names: String,
@@ -1057,29 +1061,29 @@ pub struct ReportCard {
 /// server cannot answer is left out rather than shown as empty.
 pub fn report_cards(reports: &Reports) -> Vec<ReportCard> {
     let names = |names: &[String]| match names.is_empty() {
-        true => "None".to_string(),
+        true => crate::i18n::t("diagram.none"),
         false => names.join(", "),
     };
     let mut cards = vec![ReportCard {
-        title: "Superusers",
+        title: crate::i18n::t("users.report.superusers"),
         count: reports.superusers.len().to_string(),
-        detail: "Roles that bypass every grant.".into(),
+        detail: crate::i18n::t("users.detail.superusers"),
         names: names(&reports.superusers),
         hue: Some(ConnectionColor::Red),
     }];
     if let Some(idle) = &reports.idle {
         cards.push(ReportCard {
-            title: "Idle for 90 days",
+            title: crate::i18n::t("users.report.idle_90"),
             count: idle.len().to_string(),
-            detail: "Logins that can still connect but haven't.".into(),
+            detail: crate::i18n::t("users.detail.idle"),
             names: names(idle),
             hue: Some(ConnectionColor::Orange),
         });
     }
     cards.extend([ReportCard {
-        title: "Passwords past expiry",
+        title: crate::i18n::t("users.report.password_expiry"),
         count: reports.expired.len().to_string(),
-        detail: "Their password is refused; any other way in still works.".into(),
+        detail: crate::i18n::t("users.detail.expired"),
         names: names(&reports.expired),
         hue: Some(ConnectionColor::Orange),
     }]);
@@ -1087,17 +1091,17 @@ pub fn report_cards(reports: &Reports) -> Vec<ReportCard> {
     // relation is open to every role.
     if let Some(public) = &reports.public_grants {
         cards.push(ReportCard {
-            title: "Grants to PUBLIC",
+            title: crate::i18n::t("users.report.grants_public"),
             count: public.len().to_string(),
-            detail: "Relations every role holds a privilege on.".into(),
+            detail: crate::i18n::t("users.detail.public"),
             names: names(public),
             hue: Some(ConnectionColor::Blue),
         });
     }
     cards.extend([ReportCard {
-        title: "Unused roles",
+        title: crate::i18n::t("users.report.unused_roles"),
         count: reports.unused_roles.len().to_string(),
-        detail: "Roles with no members that own and hold nothing here.".into(),
+        detail: crate::i18n::t("users.detail.unused"),
         names: names(&reports.unused_roles),
         hue: Some(ConnectionColor::Blue),
     }]);
@@ -1106,11 +1110,14 @@ pub fn report_cards(reports: &Reports) -> Vec<ReportCard> {
         .map(|(name, count)| format!("{name} {count}"))
         .collect();
     cards.push(ReportCard {
-        title: "Sessions right now",
+        title: crate::i18n::t("users.report.sessions_now"),
         count: sessions.to_string(),
         detail: match by_login.is_empty() {
-            true => "No client is connected.".into(),
-            false => format!("By login: {}.", by_login.join(", ")),
+            true => crate::i18n::t("users.detail.no_client"),
+            false => crate::i18n::t_replace(
+                "users.detail.by_login",
+                &[("{list}", &by_login.join(", "))],
+            ),
         },
         names: (reports.sessions.iter())
             .map(|(name, _)| name.clone())
@@ -1128,23 +1135,29 @@ pub fn reports_csv(reports: &Reports) -> String {
         "name".to_string(),
         "count".to_string(),
     ]];
-    let mut push = |report: &str, names: &[String]| {
+    let mut push = |report: String, names: &[String]| {
         for name in names {
-            rows.push(vec![report.to_string(), name.clone(), String::new()]);
+            rows.push(vec![report.clone(), name.clone(), String::new()]);
         }
     };
-    push("Superusers", &reports.superusers);
+    push(crate::i18n::t("users.report.superusers"), &reports.superusers);
     if let Some(idle) = &reports.idle {
-        push("Idle for 90 days", idle);
+        push(crate::i18n::t("users.report.idle_90"), idle);
     }
-    push("Passwords past expiry", &reports.expired);
+    push(
+        crate::i18n::t("users.report.password_expiry"),
+        &reports.expired,
+    );
     if let Some(public) = &reports.public_grants {
-        push("Grants to PUBLIC", public);
+        push(crate::i18n::t("users.report.grants_public"), public);
     }
-    push("Unused roles", &reports.unused_roles);
+    push(
+        crate::i18n::t("users.report.unused_roles"),
+        &reports.unused_roles,
+    );
     for (name, count) in &reports.sessions {
         rows.push(vec![
-            "Sessions right now".into(),
+            crate::i18n::t("users.report.sessions_now"),
             name.clone(),
             count.to_string(),
         ]);
@@ -1237,7 +1250,7 @@ impl Render for UsersView {
             (Loaded::Loading, _) => div()
                 .p(px(18.))
                 .text_color(t.text_muted)
-                .child("Reading the roles…")
+                .child(crate::i18n::t("users.reading_roles"))
                 .into_any_element(),
             (Loaded::Failed(message), _) => div()
                 .p(px(18.))
@@ -1473,26 +1486,31 @@ mod tests {
 
     #[test]
     fn a_report_the_server_cannot_answer_is_left_out() {
+        crate::i18n::apply(crate::i18n::LanguagePreference::English);
         let reports = Reports {
             sessions: vec![("api".into(), 8), ("ana".into(), 2)],
             ..Reports::default()
         };
         let cards = report_cards(&reports);
-        assert!(!cards.iter().any(|card| card.title == "Idle for 90 days"));
+        assert!(!cards.iter().any(|card| {
+            card.title == crate::i18n::english("users.report.idle_90")
+        }));
         let sessions = cards.last().unwrap();
         assert_eq!(sessions.count, "10");
         assert_eq!(sessions.detail, "By login: api 8, ana 2.");
+        let sessions_now = crate::i18n::english("users.report.sessions_now");
         assert_eq!(
             reports_csv(&reports),
-            "report,name,count\nSessions right now,api,8\nSessions right now,ana,2\n"
+            format!("report,name,count\n{sessions_now},api,8\n{sessions_now},ana,2\n")
         );
         let odd = Reports {
             superusers: vec!["a\rb".into(), "c,d".into()],
             ..Reports::default()
         };
+        let superusers = crate::i18n::english("users.report.superusers");
         assert_eq!(
             reports_csv(&odd),
-            "report,name,count\nSuperusers,\"a\rb\",\nSuperusers,\"c,d\",\n"
+            format!("report,name,count\n{superusers},\"a\rb\",\n{superusers},\"c,d\",\n")
         );
     }
 

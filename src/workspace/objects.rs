@@ -516,7 +516,7 @@ impl Workspace {
         };
         let routed = profile.connection_for(Tab::Object(id));
         if !routed.is_available() {
-            self.note("The connection is not open.".into(), cx);
+            self.note(crate::i18n::t("notice.connection_not_open"), cx);
             return;
         }
         let (profile_id, generation, mode) = (profile.id.clone(), profile.generation, profile.mode);
@@ -1108,7 +1108,7 @@ impl Workspace {
                             Err(error) => Err(format!("Could not read the definition: {error}")),
                         }
                     }
-                    None => Err("The connection is not open.".to_string()),
+                    None => Err(crate::i18n::t("notice.connection_not_open")),
                 };
                 match workspace.update(cx, |workspace, cx| each(workspace, index, &result, cx)) {
                     Ok(true) => results.push(result),
@@ -1709,7 +1709,7 @@ impl Workspace {
             });
             match opened {
                 Some(statement) => self.run_in_new_query(statement, binding, rows, window, cx),
-                None => self.note("There is no read for this row's type.".into(), cx),
+                None => self.note(crate::i18n::t("notice.no_read_for_row_type"), cx),
             }
             return;
         };
@@ -1948,7 +1948,7 @@ impl Workspace {
                 if listed && workspace.palette.is_none() {
                     workspace.open_palette(PaletteMode::References, window, cx);
                 } else if !listed {
-                    workspace.note("No rows reference this key.".into(), cx);
+                    workspace.note(crate::i18n::t("notice.no_rows_reference_key"), cx);
                 }
                 workspace.reference_popup = None;
             });
@@ -2238,7 +2238,7 @@ impl Workspace {
                 .iter()
                 .any(|column| engine.generates(column))
             {
-                self.note("The server fills every column here.".into(), cx);
+                self.note(crate::i18n::t("notice.server_fills_columns"), cx);
             }
             return;
         };

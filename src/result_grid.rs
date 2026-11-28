@@ -220,17 +220,17 @@ impl BinaryForm {
     /// or why it spells none. Hex is the driver's own spelling, which is what
     /// the cell shows, or bare digits, so a NULL cell can be typed into; empty
     /// text is no bytes in every form.
-    fn read(self, text: &str, engine: db::Engine) -> Result<Vec<u8>, &'static str> {
+    fn read(self, text: &str, engine: db::Engine) -> Result<Vec<u8>, String> {
         use base64::Engine as _;
         match self {
             Self::Text => Ok(text.as_bytes().to_vec()),
             Self::Base64 => base64::engine::general_purpose::STANDARD
                 .decode(text)
-                .map_err(|_| "This is not base64, so it was not staged."),
+                .map_err(|_| crate::i18n::t("grid.binary_not_base64")),
             Self::Hex => engine
                 .bytes_of(text, usize::MAX)
                 .or_else(|| hex::decode(text).ok())
-                .ok_or("This is not hex: pairs of digits 0-9 and A-F, so it was not staged."),
+                .ok_or_else(|| crate::i18n::t("grid.binary_not_hex")),
         }
     }
 
@@ -2219,7 +2219,7 @@ impl ResultGrid {
     /// Text that spells nothing the cell holds ([`Self::staging_refusal`]) is
     /// not dropped: the input opens again on its cell, with the ring, and the
     /// row and the reason come back for the caller to say and to send nothing.
-    pub(crate) fn commit_closed_input(&mut self, cx: &App) -> Option<(usize, &'static str)> {
+    pub(crate) fn commit_closed_input(&mut self, cx: &App) -> Option<(usize, String)> {
         let (row, col, open) = self.closed_input.take()?;
         let text = open.input.read(cx).value().clone();
         if text != open.seed
@@ -2344,18 +2344,18 @@ impl ResultGrid {
 
     /// Why a binary cell cannot be edited, `None` where it can be or is not
     /// binary. Asked by [`Self::editable`], and said when an edit is refused.
-    pub fn bytes_refusal(&self, row: usize, col: usize) -> Option<&'static str> {
+    pub fn bytes_refusal(&self, row: usize, col: usize) -> Option<String> {
         let edit = self.result.edit.as_ref()?;
         if !self.holds_binary(row, col) {
             return None;
         }
         if !self.edits_bytes {
-            return Some("Binary values cannot be edited on this connection.");
+            return Some(crate::i18n::t("grid.binary_no_edit"));
         }
         // An added row is written by an `INSERT`, whose values the write gate
         // admits only as quoted text, never as the engine's bytes literal.
         if self.added_index(row).is_some() {
-            return Some("Binary values cannot be set in an added row.");
+            return Some(crate::i18n::t("grid.binary_no_added"));
         }
         // ponytail: a row named by bytes would need the bytes' literal in its
         // predicate, which the write gate admits nowhere. Lift this with a
@@ -2365,9 +2365,7 @@ impl ResultGrid {
             db::RowMatch::EveryColumn { .. } => true,
         };
         if named_by_bytes {
-            return Some(
-                "This row is named by a binary value, so its binary values cannot be edited.",
-            );
+            return Some(crate::i18n::t("grid.binary_named"));
         }
         // The whole value, not the part a cell draws: an input holds all of it.
         // A staged one first, since that is what the input would be seeded with.
@@ -2382,9 +2380,7 @@ impl ResultGrid {
                         .is_none_or(|bytes| not_utf8(&bytes))
                 }),
             };
-        not_text.then_some(
-            "These bytes are not UTF-8 text. Parse the column as Hex or Base64 to edit them.",
-        )
+        not_text.then(|| crate::i18n::t("grid.binary_not_utf8"))
     }
 
     /// Which added row `row` is, when it is past the fetched rows: its place in
@@ -2644,7 +2640,7 @@ impl ResultGrid {
 
     /// `value` as a cell stages it: on a binary cell, typed text read back to
     /// bytes by the column's form, or why it reads as none.
-    fn staged(&self, row: usize, col: usize, value: NewValue) -> Result<NewValue, &'static str> {
+    fn staged(&self, row: usize, col: usize, value: NewValue) -> Result<NewValue, String> {
         let NewValue::Value(text) = &value else {
             return Ok(value);
         };
@@ -2653,13 +2649,11 @@ impl ResultGrid {
         }
         let form = self
             .binary_form(col)
-            .ok_or("Binary values cannot be edited on this connection.")?;
+            .ok_or_else(|| crate::i18n::t("grid.binary_no_edit"))?;
         let bytes = form.read(text, self.engine)?;
         match self.engine.binary_literal(&bytes) {
             Some(_) => Ok(NewValue::Bytes(bytes)),
-            None => Err(
-                "Empty bytes cannot be written on this connection. Set the value to NULL instead.",
-            ),
+            None => Err(crate::i18n::t("grid.binary_empty")),
         }
     }
 
@@ -2670,7 +2664,7 @@ impl ResultGrid {
         row: usize,
         col: usize,
         value: &NewValue,
-    ) -> Option<&'static str> {
+    ) -> Option<String> {
         if !self.editable(row, col) || self.binary_seed_returned(row, col, value) {
             return None;
         }
@@ -2690,7 +2684,7 @@ impl ResultGrid {
     }
 
     /// What the open input holds would be refused by [`Self::staging_refusal`].
-    pub(crate) fn commit_refusal(&self, cx: &App) -> Option<&'static str> {
+    pub(crate) fn commit_refusal(&self, cx: &App) -> Option<String> {
         let editing = self.editing.as_ref()?;
         let text = editing.input.as_ref()?.input.read(cx).value().clone();
         self.staging_refusal(editing.row, editing.col, &NewValue::Value(text))
@@ -6936,9 +6930,10 @@ mod tests {
         grid.set_binary_form(1, BinaryForm::Text);
         assert_eq!(grid.add_row(), Some(1));
         assert!(!grid.editable(1, 1) && !grid.set_pending(1, 1, value("hi")));
+        crate::i18n::apply(crate::i18n::LanguagePreference::English);
         assert_eq!(
             grid.bytes_refusal(1, 1),
-            Some("Binary values cannot be set in an added row.")
+            Some(crate::i18n::english("grid.binary_no_added"))
         );
         assert!(
             grid.set_pending(1, 2, value("l")),
@@ -7086,9 +7081,10 @@ mod tests {
             assert!(grid.set_pending(0, 1, value("/wA=")));
             assert_eq!(staged(&grid), Some(NewValue::Bytes(vec![0xff, 0])));
             let not_base64 = value("not base64!");
+            crate::i18n::apply(crate::i18n::LanguagePreference::English);
             assert_eq!(
                 grid.staging_refusal(0, 1, &not_base64),
-                Some("This is not base64, so it was not staged.")
+                Some(crate::i18n::english("grid.binary_not_base64"))
             );
             assert!(!grid.set_pending(0, 1, not_base64));
             assert_eq!(staged(&grid), Some(NewValue::Bytes(vec![0xff, 0])));
@@ -7126,9 +7122,10 @@ mod tests {
         );
         grid.set_binary_form(1, BinaryForm::Text);
         assert!(!grid.editable(0, 1) && grid.editable(1, 1) && !grid.editable(2, 1));
+        crate::i18n::apply(crate::i18n::LanguagePreference::English);
         assert_eq!(
             grid.bytes_refusal(0, 1),
-            Some("These bytes are not UTF-8 text. Parse the column as Hex or Base64 to edit them.")
+            Some(crate::i18n::english("grid.binary_not_utf8"))
         );
         assert!(!grid.set_pending(0, 1, value("x")));
         assert!(grid.editable(0, 2), "the rest of the row edits as ever");
@@ -7140,7 +7137,7 @@ mod tests {
         assert!(!grid.editable(0, 1) && grid.editable(0, 2));
         assert_eq!(
             grid.bytes_refusal(0, 1),
-            Some("This row is named by a binary value, so its binary values cannot be edited.")
+            Some(crate::i18n::english("grid.binary_named"))
         );
         let mut every = bytes_grid(db::Engine::Postgres, "bytea", &[r"\x6869"], vec![0]);
         every.result.edit.as_mut().unwrap().row_match =
@@ -7158,7 +7155,7 @@ mod tests {
             assert!(!grid.editable(0, 1), "{engine:?}");
             assert_eq!(
                 grid.bytes_refusal(0, 1),
-                Some("Binary values cannot be edited on this connection.")
+                Some(crate::i18n::english("grid.binary_no_edit"))
             );
         }
         // The engine alone, as a plugin's grid has it.
