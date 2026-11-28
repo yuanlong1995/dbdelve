@@ -834,7 +834,7 @@ impl Workspace {
                             Control::Standard,
                             t,
                         )
-                        .tooltip("Cancel")
+                        .tooltip(crate::i18n::t("tooltip.cancel"))
                         .on_click(cx.listener(|workspace, _, _, cx| {
                             workspace.drop_project_name();
                             cx.notify();

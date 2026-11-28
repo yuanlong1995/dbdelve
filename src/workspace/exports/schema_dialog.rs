@@ -51,13 +51,13 @@ impl SchemaExportDialog {
     }
 
     /// What Export would write, or why it is disabled.
-    pub(crate) fn request(&self) -> Result<SchemaRequest, &'static str> {
+    pub(crate) fn request(&self) -> Result<SchemaRequest, String> {
         let tables: Vec<String> = self.ticked().cloned().collect();
         if tables.is_empty() {
-            return Err("Tick at least one table.");
+            return Err(crate::i18n::t("export.tick_table"));
         }
         if !self.structure && !self.rows {
-            return Err("Tick Structure, Rows or both.");
+            return Err(crate::i18n::t("export.tick_what"));
         }
         Ok(SchemaRequest {
             tables,
@@ -72,18 +72,18 @@ impl SchemaExportDialog {
     pub(crate) fn warnings(&self, engine: Engine) -> Vec<String> {
         let mut warnings = Vec::new();
         if !self.partitioned.is_empty() {
-            warnings.push(format!(
-                "Partitioned tables are not exported yet: {}.",
-                self.partitioned.join(", ")
+            warnings.push(crate::i18n::t_replace(
+                "export.partitioned",
+                &[("{names}", &self.partitioned.join(", "))],
             ));
         }
         let Some(ordered) = self.ordered() else {
             return warnings;
         };
         if !ordered.missing.is_empty() {
-            warnings.push(format!(
-                "Referenced but not exported: {}.",
-                ordered.missing.join(", ")
+            warnings.push(crate::i18n::t_replace(
+                "export.referenced_missing",
+                &[("{names}", &ordered.missing.join(", "))],
             ));
         }
         // With the structure the keys come after the rows, and with the checks
@@ -97,9 +97,9 @@ impl SchemaExportDialog {
                 )
             });
         if !self.structure && order_matters && !ordered.cyclic.is_empty() {
-            warnings.push(format!(
-                "These tables reference each other, so their rows may not run back in this order: {}.",
-                ordered.cyclic.join(", ")
+            warnings.push(crate::i18n::t_replace(
+                "export.cycle",
+                &[("{names}", &ordered.cyclic.join(", "))],
             ));
         }
         warnings
@@ -169,14 +169,15 @@ impl Workspace {
             return;
         }
         let engine = profile.config.engine();
-        let refused = |reason: &str| format!("The schema was not exported: {reason}");
+        let refused = |reason: &str| {
+            crate::i18n::t_replace("export.schema_failed", &[("{reason}", reason)])
+        };
         if profile.config.target().exports_schema().is_none() {
-            let reason = "this engine's structure does not run back as written.";
-            self.note(refused(reason), cx);
+            self.note(refused(&crate::i18n::t("export.engine_no_structure")), cx);
             return;
         }
         let Some(catalog) = self.catalog() else {
-            self.note(refused("its tables have not been read yet."), cx);
+            self.note(refused(&crate::i18n::t("export.tables_not_read")), cx);
             return;
         };
         let relations = catalog
@@ -200,7 +201,7 @@ impl Workspace {
             of_kind(RelationKind::PartitionedTable),
         );
         if tables.is_empty() {
-            self.note(refused("it has no tables."), cx);
+            self.note(refused(&crate::i18n::t("export.no_tables")), cx);
             return;
         }
         let refusal = tables.iter().find_map(|table| {
@@ -209,14 +210,14 @@ impl Workspace {
                 .err()
         });
         if let Some(reason) = refusal {
-            self.note(refused(reason), cx);
+            self.note(refused(&reason), cx);
             return;
         }
         let Some(profile) = self.profile_mut() else {
             return;
         };
         let Some(connection) = profile.connection() else {
-            self.note(refused("the connection is not open."), cx);
+            self.note(refused(&crate::i18n::t("export.connection_not_open")), cx);
             return;
         };
         let (id, generation) = (profile.id.clone(), profile.generation);
@@ -316,9 +317,14 @@ impl Workspace {
         let refusal = open.refusal(profile.config.engine());
         let exports = !reading && request.is_ok() && refusal.is_none();
         let mut notes = match &open.keys {
-            Loading::Reading => vec![("Reading each table's foreign keys…".into(), t.text_muted)],
+            Loading::Reading => {
+                vec![(crate::i18n::t("export.reading_fks"), t.text_muted)]
+            }
             Loading::Failed(error) => vec![(
-                format!("Could not read the foreign keys: {error}"),
+                crate::i18n::t_replace(
+                    "export.could_not_read_fks",
+                    &[("{error}", error)],
+                ),
                 t.danger,
             )],
             Loading::Read(_) => Vec::new(),
@@ -330,7 +336,7 @@ impl Workspace {
         );
         notes.extend(refusal.map(|reason| (reason, t.danger)));
         if let Err(reason) = request {
-            notes.push((reason.to_string(), t.text_muted));
+            notes.push((reason, t.text_muted));
         }
         let muted = |text: String| {
             div()
@@ -338,7 +344,7 @@ impl Workspace {
                 .text_color(t.text_muted)
                 .child(text)
         };
-        let select = |id: &'static str, label: &'static str, on: bool| {
+        let select = |id: &'static str, label: String, on: bool| {
             button(id, label, Tone::Quiet, Control::Compact, t).on_click(cx.listener(
                 move |workspace, _, _, cx| {
                     workspace.edit_schema_export(
@@ -353,8 +359,16 @@ impl Workspace {
             ))
         };
         let (select_all, select_none) = (
-            select("schema-export-all", "Select all", true),
-            select("schema-export-none", "Select none", false),
+            select(
+                "schema-export-all",
+                crate::i18n::t("dialog.button.select_all"),
+                true,
+            ),
+            select(
+                "schema-export-none",
+                crate::i18n::t("dialog.button.select_none"),
+                false,
+            ),
         );
 
         Some(
@@ -367,7 +381,7 @@ impl Workspace {
                 .justify_center()
                 .child(
                     dialog(t)
-                        .child(section_label(t, "Export Schema as SQL"))
+                        .child(section_label(t, &crate::i18n::t("export.schema_title")))
                         .child(muted(open.schema.clone()))
                         .child(
                             div()
@@ -375,14 +389,14 @@ impl Workspace {
                                 .gap(px(layout::SPACE_MD))
                                 .child(checkbox(
                                     "schema-export-structure",
-                                    "Structure",
+                                    crate::i18n::t("export.structure"),
                                     open.structure,
                                     |dialog, on| dialog.structure = on,
                                     cx,
                                 ))
                                 .child(checkbox(
                                     "schema-export-rows",
-                                    "Rows",
+                                    crate::i18n::t("export.rows"),
                                     open.rows,
                                     |dialog, on| dialog.rows = on,
                                     cx,
@@ -434,7 +448,7 @@ impl Workspace {
                                 .child(
                                     button(
                                         "cancel-schema-export",
-                                        "Cancel",
+                                        crate::i18n::t("dialog.button.cancel"),
                                         Tone::Quiet,
                                         Control::Standard,
                                         t,
@@ -450,7 +464,7 @@ impl Workspace {
                                 .child(
                                     button(
                                         "schema-export",
-                                        "Export",
+                                        crate::i18n::t("dialog.button.export"),
                                         if exports { Tone::Primary } else { Tone::Quiet },
                                         Control::Standard,
                                         t,
@@ -547,6 +561,7 @@ mod tests {
 
     #[test]
     fn nothing_ticked_exports_nothing() {
+        crate::i18n::apply(crate::i18n::LanguagePreference::English);
         let mut dialog = dialog(&[("a", vec![]), ("b", vec![])]);
         assert_eq!(
             dialog.request(),
@@ -559,28 +574,37 @@ mod tests {
         );
         dialog.structure = false;
         dialog.rows = false;
-        assert_eq!(dialog.request(), Err("Tick Structure, Rows or both."));
+        assert_eq!(
+            dialog.request(),
+            Err(crate::i18n::english("export.tick_what"))
+        );
         dialog.rows = true;
         tick(&mut dialog, "a", false);
         tick(&mut dialog, "b", false);
-        assert_eq!(dialog.request(), Err("Tick at least one table."));
+        assert_eq!(
+            dialog.request(),
+            Err(crate::i18n::english("export.tick_table"))
+        );
     }
 
     #[test]
     fn the_dialog_names_tables_a_ticked_one_points_at() {
+        crate::i18n::apply(crate::i18n::LanguagePreference::English);
         let mut dialog = dialog(&[("customers", vec![]), ("orders", vec![key("customers")])]);
         assert_eq!(dialog.warnings(Engine::Postgres), Vec::<String>::new());
         tick(&mut dialog, "customers", false);
         assert_eq!(
             dialog.warnings(Engine::Postgres),
-            vec!["Referenced but not exported: customers.".to_string()]
+            vec![crate::i18n::english("export.referenced_missing")
+                .replace("{names}", "customers")]
         );
     }
 
     #[test]
     fn a_rows_only_cycle_is_warned_where_order_matters() {
         let mut dialog = dialog(&[("a", vec![key("b")]), ("b", vec![key("a")])]);
-        let cycle = "These tables reference each other, so their rows may not run back in this order: a, b.";
+        crate::i18n::apply(crate::i18n::LanguagePreference::English);
+        let cycle = crate::i18n::english("export.cycle").replace("{names}", "a, b");
         // With the structure, the keys come after the rows.
         assert_eq!(dialog.warnings(Engine::Postgres), Vec::<String>::new());
         dialog.structure = false;
@@ -596,7 +620,9 @@ mod tests {
             vec!["events".into(), "logs".into()],
             1,
         );
-        let note = "Partitioned tables are not exported yet: events, logs.".to_string();
+        crate::i18n::apply(crate::i18n::LanguagePreference::English);
+        let note = crate::i18n::english("export.partitioned")
+            .replace("{names}", "events, logs");
         // Before the keys are read, as the catalog already said.
         assert_eq!(dialog.warnings(Engine::Postgres), vec![note.clone()]);
         dialog.landed(1, Ok(HashMap::new()));

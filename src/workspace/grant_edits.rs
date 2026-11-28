@@ -114,17 +114,17 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) -> Result<(), String> {
         let Some(view) = self.grants_view_in_front().filter(|view| view.editing) else {
-            return Err("Turn on Edit to change grants.".into());
+            return Err(crate::i18n::t("grants.turn_on_edit"));
         };
         if view.staged.is_empty() {
-            return Err("Nothing is staged.".into());
+            return Err(crate::i18n::t("grants.nothing_staged"));
         }
         let (request, changes) = (view.request, view.staged.changes());
         if !self.grants_editable() {
-            return Err("This connection does not write grant changes.".into());
+            return Err(crate::i18n::t("grants.no_write"));
         }
         let Some(profile) = self.profile() else {
-            return Err("The connection is not open.".into());
+            return Err(crate::i18n::t("notice.connection_not_open"));
         };
         let own = profile.active_database();
         let generation = profile.generation;
@@ -146,7 +146,7 @@ impl Workspace {
         // Over whatever tab is in front, which a Show Grants of a relation
         // opened from the explorer has no Users and roles tab to be.
         if !self.review_slot_free(tab, false, window, cx) {
-            return Err("Run or close the statement up for review first.".into());
+            return Err(crate::i18n::t("grants.run_or_close"));
         }
         let mut notes = vec![
             "A grant change needs the Full connection mode. It runs on a session of its own, \
@@ -154,7 +154,7 @@ impl Workspace {
                 .to_string(),
         ];
         notes.push(match batches.len() {
-            1 => "Its statements apply together or not at all.".into(),
+            1 => crate::i18n::t("grants.apply_together"),
             _ => "Each database's statements run on that database's session and apply together \
                   or not at all. The databases run in the order shown and stop at the first \
                   that fails; those before it stay applied."
@@ -165,7 +165,7 @@ impl Workspace {
         if let Some(profile) = self.profile_mut() {
             profile.session.apply_review = Some(ApplyReview {
                 tab,
-                title: "Change grants",
+                title: crate::i18n::t("edit.change_grants_title"),
                 notes,
                 sql,
                 error: None,

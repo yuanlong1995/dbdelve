@@ -971,7 +971,7 @@ impl Workspace {
                         Control::Compact,
                         t,
                     )
-                    .tooltip("Choose an existing project")
+                    .tooltip(crate::i18n::t("tooltip.choose_project"))
                     .on_click(cx.listener(|workspace, _, _, cx| {
                         if let Some(form) = &mut workspace.form {
                             form.naming_project = false;
@@ -995,9 +995,9 @@ impl Workspace {
             ProjectChoice::In(form.project.clone()),
             vec![existing, vec![ProjectChoice::New]],
             |choice| match choice {
-                ProjectChoice::In(None) => "No project".into(),
+                ProjectChoice::In(None) => crate::i18n::t("form.no_project").into(),
                 ProjectChoice::In(Some(name)) => name.clone().into(),
-                ProjectChoice::New => "New project…".into(),
+                ProjectChoice::New => crate::i18n::t("form.new_project_ellipsis").into(),
             },
             move |choice| {
                 let path = match choice {
@@ -1671,7 +1671,7 @@ impl Workspace {
             return;
         }
         let Some(connection) = profile.connection() else {
-            self.note("The connection is not open.".into(), cx);
+            self.note(crate::i18n::t("notice.connection_not_open"), cx);
             return;
         };
         let (id, generation) = (profile.id.clone(), profile.generation);
@@ -2160,15 +2160,15 @@ impl Workspace {
         let unready = match (&profile.state, &profile.catalog) {
             (ProfileState::Connected(_), CatalogState::Loaded(..)) => None,
             (ProfileState::Connected(_), CatalogState::Loading) => {
-                Some("The schemas are still loading.")
+                Some("The schemas are still loading.".to_string())
             }
             (ProfileState::Connected(_), CatalogState::Failed(_)) => {
-                Some("The catalog did not load, so there are no schemas to pick from.")
+                Some("The catalog did not load, so there are no schemas to pick from.".to_string())
             }
-            _ => Some("The connection is not open."),
+            _ => Some(crate::i18n::t("notice.connection_not_open")),
         };
         match unready {
-            Some(message) => self.note(message.into(), cx),
+            Some(message) => self.note(message, cx),
             None => self.open_palette(PaletteMode::Schema(pick), window, cx),
         }
     }

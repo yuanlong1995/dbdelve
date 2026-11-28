@@ -538,7 +538,7 @@ impl Workspace {
     ) -> Self {
         let row_panel_search = cx.new(|cx| {
             InputState::new(window, cx)
-                .placeholder("Filter columns and values…")
+                .placeholder(crate::i18n::t("placeholder.filter_columns"))
                 .clean_on_escape()
         });
         cx.subscribe(
@@ -555,7 +555,7 @@ impl Workspace {
         )
         .detach();
         let settings_search =
-            cx.new(|cx| InputState::new(window, cx).placeholder("Search settings"));
+            cx.new(|cx| InputState::new(window, cx).placeholder(crate::i18n::t("placeholder.search_settings")));
         cx.subscribe(&settings_search, |workspace, _, event: &InputEvent, cx| {
             if matches!(event, InputEvent::Change) {
                 workspace.search_settings(cx);
@@ -564,7 +564,7 @@ impl Workspace {
         .detach();
         let welcome_url = cx.new(|cx| {
             InputState::new(window, cx)
-                .placeholder("Paste a connection URL")
+                .placeholder(crate::i18n::t("placeholder.paste_url"))
                 .clean_on_escape()
         });
         cx.subscribe_in(

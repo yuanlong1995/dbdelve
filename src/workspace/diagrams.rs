@@ -210,7 +210,7 @@ impl Workspace {
             return;
         };
         cx.write_to_clipboard(ClipboardItem::new_string(drawing.mermaid()));
-        self.confirm("Copied the diagram as Mermaid.".to_string(), cx);
+        self.confirm(crate::i18n::t("diagram.copied_mermaid"), cx);
     }
 
     /// Write a diagram to a file the user picks, as it is drawn now. The
@@ -238,7 +238,7 @@ impl Workspace {
             // A large PNG takes seconds to draw, with nothing else to show
             // for it until it is written.
             if file == DiagramFile::Png {
-                let (id, notice) = (id.clone(), "Exporting the diagram as PNG…".to_string());
+                let (id, notice) = (id.clone(), crate::i18n::t("diagram.exporting_png"));
                 _ = workspace.update(cx, |workspace, cx| {
                     if let Some(profile) = workspace.issued_to(&id, generation) {
                         profile.session.notice = Some(notice);
@@ -732,10 +732,12 @@ fn write_drawing(drawing: &Drawing, file: DiagramFile, path: &Path) -> Result<Op
 
 fn exported_drawing(file: DiagramFile, path: &Path, shrunk: Option<f32>) -> String {
     match shrunk {
-        None => format!(
-            "Exported the diagram as {} to {}.",
-            file.label(),
-            path.display()
+        None => crate::i18n::t_replace(
+            "diagram.exported",
+            &[
+                ("{format}", file.label()),
+                ("{path}", &path.display().to_string()),
+            ],
         ),
         Some(scale) => format!(
             "Exported the diagram as {} to {}, drawn at {:.0}% because it is too large \

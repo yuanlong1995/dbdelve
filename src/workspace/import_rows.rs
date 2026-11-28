@@ -92,7 +92,7 @@ impl Workspace {
                     }
                     None => {
                         found.session.notice =
-                            Some("The clipboard holds no rows to import.".into());
+                            Some(crate::i18n::t("notice.clipboard_no_rows").into());
                         cx.notify();
                     }
                 }
@@ -120,8 +120,8 @@ impl Workspace {
                 )
             });
         match target {
-            None => self.note("Open a table to import rows into.".into(), cx),
-            Some((.., false)) => self.note("This view takes no imported rows.".into(), cx),
+            None => self.note(crate::i18n::t("notice.open_table_to_import").into(), cx),
+            Some((.., false)) => self.note(crate::i18n::t("notice.view_no_imports").into(), cx),
             Some((database, schema, table, true)) => return Some((database, schema, table)),
         }
         None
@@ -156,7 +156,10 @@ impl Workspace {
         // A session holds one dialog, and replacing a running one would drop
         // its connection mid-import.
         if let Some(running) = self.running_import_into(&profile.id) {
-            self.note(format!("An import into {running} is running."), cx);
+            self.note(
+                crate::i18n::t_replace("notice.import_running", &[("{running}", &running)]).into(),
+                cx,
+            );
             return false;
         }
         if profile.session.import_rows.is_some() {
@@ -203,7 +206,7 @@ impl Workspace {
             files: true,
             directories: false,
             multiple: false,
-            prompt: Some("Import".into()),
+            prompt: Some(crate::i18n::t("import.prompt").into()),
         });
         cx.spawn_in(window, async move |workspace, cx| {
             let chosen = chosen.await;
@@ -245,7 +248,10 @@ impl Workspace {
                 .file_name()
                 .unwrap_or(path.as_os_str())
                 .to_string_lossy();
-            self.note(format!("{name} is not a CSV, TSV or JSON file."), cx);
+            self.note(
+                crate::i18n::t_replace("import.not_supported_file", &[("{name}", &name)]).into(),
+                cx,
+            );
             return;
         };
         let Some(generation) = self
@@ -281,8 +287,13 @@ impl Workspace {
                     Err(error) => {
                         if let Some(found) = workspace.profiles.iter_mut().find(|p| p.id == profile)
                         {
-                            found.session.notice =
-                                Some(format!("Could not read {}: {error}", path.display()));
+                            found.session.notice = Some(crate::i18n::t_replace(
+                                "import.could_not_read",
+                                &[
+                                    ("{path}", &path.display().to_string()),
+                                    ("{error}", &error.to_string()),
+                                ],
+                            ));
                             cx.notify();
                         }
                     }
@@ -382,7 +393,8 @@ impl Workspace {
         if !routed.is_available() {
             // The connect landing loads them.
             if !connecting {
-                dialog.structure = StructureState::Failed("The connection is not open.".into());
+                dialog.structure =
+                    StructureState::Failed(crate::i18n::t("notice.connection_not_open").into());
                 self.recheck_import(profile, cx);
             }
             return;
@@ -665,7 +677,7 @@ impl Workspace {
             return;
         };
         if !routed.is_available() {
-            dialog.error = Some("The connection is not open.".into());
+            dialog.error = Some(crate::i18n::t("notice.connection_not_open").into());
             cx.notify();
             return;
         }
@@ -1024,21 +1036,27 @@ fn writes_option(
 fn stopped_note(target: &str, atomic: bool, landed: usize, rows: usize) -> String {
     let committed = match (atomic, landed) {
         (true, _) if landed == rows => {
-            return format!(
-                "The import into {target} was stopped as it committed, so its rows may have \
-                 been imported."
+            return crate::i18n::t_replace(
+                "import.stopped_as_committed",
+                &[("{target}", target)],
             );
         }
         (true, _) => {
-            return format!("The import into {target} was stopped, and nothing was imported.");
+            return crate::i18n::t_replace(
+                "import.stopped_nothing",
+                &[("{target}", target)],
+            );
         }
-        (false, 0) => "no rows".to_string(),
-        (false, 1) => "1 row".to_string(),
-        (false, n) => format!("{} rows", group_thousands(n as u64)),
+        (false, 0) => crate::i18n::t("import.row_count.none"),
+        (false, 1) => crate::i18n::t("import.row_count.one"),
+        (false, n) => crate::i18n::t_replace(
+            "import.row_count.many",
+            &[("{n}", &group_thousands(n as u64))],
+        ),
     };
-    format!(
-        "The import into {target} was stopped with {committed} committed, and perhaps the chunk \
-         it was sending."
+    crate::i18n::t_replace(
+        "import.stopped_partial",
+        &[("{target}", target), ("{committed}", &committed)],
     )
 }
 
@@ -1076,24 +1094,30 @@ mod tests {
 
     #[test]
     fn a_stopped_import_says_what_it_left_committed() {
+        crate::i18n::apply(crate::i18n::LanguagePreference::English);
+        let target = "`public.users`";
         assert_eq!(
-            stopped_note("`public.users`", true, 4, 10),
-            "The import into `public.users` was stopped, and nothing was imported."
+            stopped_note(target, true, 4, 10),
+            crate::i18n::english("import.stopped_nothing").replace("{target}", target)
         );
         assert_eq!(
-            stopped_note("`public.users`", true, 10, 10),
-            "The import into `public.users` was stopped as it committed, so its rows may have \
-             been imported."
+            stopped_note(target, true, 10, 10),
+            crate::i18n::english("import.stopped_as_committed").replace("{target}", target)
         );
         assert_eq!(
-            stopped_note("`public.users`", false, 1, 10),
-            "The import into `public.users` was stopped with 1 row committed, and perhaps the \
-             chunk it was sending."
+            stopped_note(target, false, 1, 10),
+            crate::i18n::english("import.stopped_partial")
+                .replace("{target}", target)
+                .replace("{committed}", &crate::i18n::english("import.row_count.one"))
         );
         assert_eq!(
-            stopped_note("`public.users`", false, 12_000, 20_000),
-            "The import into `public.users` was stopped with 12,000 rows committed, and perhaps \
-             the chunk it was sending."
+            stopped_note(target, false, 12_000, 20_000),
+            crate::i18n::english("import.stopped_partial")
+                .replace("{target}", target)
+                .replace(
+                    "{committed}",
+                    &crate::i18n::english("import.row_count.many").replace("{n}", "12,000"),
+                )
         );
     }
 }

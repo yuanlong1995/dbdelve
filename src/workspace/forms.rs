@@ -193,7 +193,7 @@ impl Workspace {
                     .px(px(layout::SPACE_SM))
                     .border_1()
                     .border_color(t.border)
-                    .tooltip("Change engine")
+                    .tooltip(crate::i18n::t("tooltip.change_engine"))
                     .child(
                         div()
                             .flex()
@@ -1763,7 +1763,7 @@ impl Workspace {
             pending.project.clone(),
             groups,
             move |project| match project {
-                None => "No project".into(),
+                None => crate::i18n::t("form.no_project").into(),
                 Some(name) if new.contains(project) => format!("{name} (new project)").into(),
                 Some(name) => name.clone().into(),
             },
@@ -1799,7 +1799,7 @@ impl Workspace {
                             div()
                                 .text_size(px(layout::chrome(layout::TEXT_SM)))
                                 .text_color(t.text_muted)
-                                .child("Choose the project they join."),
+                                .child(crate::i18n::t("form.choose_import_project")),
                         )
                         .child(self.choice(
                             "import-choice",
@@ -1859,7 +1859,7 @@ impl Workspace {
 
     pub(crate) fn labelled_field(
         &self,
-        label: &'static str,
+        label: impl Into<SharedString>,
         control: impl IntoElement,
         cx: &App,
     ) -> impl IntoElement {
@@ -1872,7 +1872,7 @@ impl Workspace {
                     .text_size(px(layout::chrome(layout::TEXT_SM)))
                     .font_weight(FontWeight::MEDIUM)
                     .text_color(theme(cx).text_muted)
-                    .child(label),
+                    .child(label.into()),
             )
             .child(control)
     }
@@ -1885,7 +1885,7 @@ impl Workspace {
         let rows: Vec<AnyElement> = match &popup.choices {
             None => vec![note(t, "Checking…")],
             Some(choices) if choices.is_empty() => {
-                vec![note(t, "No rows reference this key.")]
+                vec![note(t, crate::i18n::t("notice.no_rows_reference_key"))]
             }
             Some(choices) => choices
                 .iter()
@@ -2167,7 +2167,7 @@ impl Workspace {
                         move || format!("show-ddl-loading{suffix}")
                     })
                     .text_color(t.text_muted)
-                    .child("Reading the definition…")
+                    .child(crate::i18n::t("form.reading_definition"))
                     .into_any_element(),
                 DdlText::Failed(message) => div()
                     .debug_selector({
@@ -3253,7 +3253,7 @@ impl Workspace {
                 .justify_center()
                 .child(
                     dialog(t)
-                        .child(section_label(t, review.title))
+                        .child(section_label(t, &review.title))
                         .child(
                             div()
                                 .id("apply-review-sql")
@@ -3510,7 +3510,7 @@ impl Workspace {
                     Control::Inline,
                     t,
                 )
-                .tooltip("Rename project")
+                .tooltip(crate::i18n::t("tooltip.rename_project"))
                 .on_click(move |_, window, cx| {
                     cx.stop_propagation();
                     _ = rename_workspace.update(cx, |workspace, cx| {
@@ -3534,7 +3534,7 @@ impl Workspace {
                         t,
                     ))
                 })
-                .tooltip("Delete project (its connections are kept)")
+                .tooltip(crate::i18n::t("tooltip.delete_project"))
                 .on_click(move |_, _, cx| {
                     cx.stop_propagation();
                     _ = workspace.update(cx, |workspace, cx| {
@@ -4990,7 +4990,8 @@ fn rename_field(
         )
 }
 
-fn note(t: Theme, text: &'static str) -> AnyElement {
+fn note(t: Theme, text: impl Into<SharedString>) -> AnyElement {
+    let text = text.into();
     div()
         .px(px(layout::SPACE_SM))
         .py(px(layout::SPACE_XS))
@@ -5184,7 +5185,7 @@ fn browse_button(
     let input = input.clone();
     icon_button(id, icon::BROWSE, Tone::Quiet, Control::Compact, t)
         .ml(px(layout::SPACE_SM))
-        .tooltip("Choose a file")
+        .tooltip(crate::i18n::t("tooltip.choose_file"))
         .on_click(cx.listener(move |workspace, _, window, cx| {
             workspace.browse_into(input.clone(), window, cx);
         }))

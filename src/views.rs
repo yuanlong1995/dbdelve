@@ -449,8 +449,14 @@ fn render_file_banner(
     // in `saved`, but it is there to reload. Debug ids stay English so e2e
     // selectors do not move with the locale.
     let (debug, label) = match () {
-        _ if asking => ("Changed on disk", crate::i18n::t("query.banner.changed")),
-        _ if file.saved.is_none() => ("Deleted on disk", crate::i18n::t("query.banner.deleted")),
+        _ if asking => (
+            "Changed on disk",
+            crate::i18n::t("query.banner.changed_title"),
+        ),
+        _ if file.saved.is_none() => (
+            "Deleted on disk",
+            crate::i18n::t("query.banner.deleted_title"),
+        ),
         _ => return None,
     };
     let reload = cx.entity().downgrade();
@@ -734,7 +740,7 @@ fn render_plan(
                         )
                         .into_any_element(),
                     false => icon_button("copy-plan", icon::COPY, Tone::Quiet, Control::Compact, t)
-                        .tooltip("Copy plan")
+                        .tooltip(crate::i18n::t("tooltip.copy_plan"))
                         .on_click(cx.listener(|workspace, _, _, cx| workspace.copy_plan(cx)))
                         .into_any_element(),
                 }),
@@ -1316,9 +1322,9 @@ fn render_new_row_panel(
     // Only where it holds for every field: MongoDB leaves an emptied field
     // out, and Redis one that is not text.
     let hint = if form.fields.iter().all(|field| field.sends_empty) {
-        "DEFAULT leaves a column out, so it keeps its default. Anything typed is sent, even when emptied again."
+        crate::i18n::t("edit.insert_hint_empty")
     } else {
-        "DEFAULT leaves a column out, so it keeps its default."
+        crate::i18n::t("edit.insert_hint")
     };
 
     div()
@@ -1327,7 +1333,7 @@ fn render_new_row_panel(
         .flex_col()
         .gap(px(layout::SPACE_MD))
         .p(px(layout::SPACE_MD))
-        .child(section_label(t, "Insert"))
+        .child(section_label(t, &crate::i18n::t("edit.insert_title")))
         // The one line that says what an empty field means, because the
         // three-way rule is invisible otherwise.
         .child(
@@ -1356,7 +1362,7 @@ fn render_new_row_panel(
                 .child(
                     button(
                         "cancel-new-row",
-                        "Cancel",
+                        crate::i18n::t("dialog.button.cancel"),
                         Tone::Quiet,
                         Control::Standard,
                         t,
@@ -2463,7 +2469,7 @@ fn render_row_inspector(
                                         Control::Compact,
                                         t,
                                     )
-                                    .tooltip("Copy value")
+                                    .tooltip(crate::i18n::t("tooltip.copy_value"))
                                     .on_click(cx.listener(
                                         move |workspace, _, _, cx| {
                                             workspace.copy_row_field(row_ix, col_ix, cx);
@@ -2859,7 +2865,7 @@ fn render_structure(
                 div()
                     .p(px(layout::SPACE_LG))
                     .text_color(t.text_muted)
-                    .child("Loading structure…")
+                    .child(crate::i18n::t("structure.loading"))
                     .into_any_element(),
             );
         }
@@ -2883,7 +2889,7 @@ fn render_structure(
             .map(|section| {
                 let selected = section == shown;
                 div()
-                    .id(section.label())
+                    .id(section.id())
                     .flex()
                     .items_center()
                     .gap(px(layout::SPACE_XS))
@@ -3626,8 +3632,8 @@ fn render_tab_strip(
                 let open_workspace = workspace.clone();
                 let close_workspace = workspace.clone();
                 let label = match position {
-                    0 => "New Query".to_string(),
-                    _ => format!("New Query {}", position + 1),
+                    0 => crate::i18n::t("menu.file.new_query"),
+                    _ => format!("{} {}", crate::i18n::t("menu.file.new_query"), position + 1),
                 };
                 chip(active_is(this), tint)
                     .id(SharedString::from(format!("unsaved-query-tab-{pid}-{id}")))
@@ -3931,7 +3937,7 @@ fn render_tab_strip(
                     Control::Compact,
                     t,
                 )
-                .tooltip_with_action("New query", &NewQuery, None)
+                .tooltip_with_action(crate::i18n::t("tooltip.new_query"), &NewQuery, None)
                 .on_click(move |_, window, cx| {
                     _ = new_workspace.update(cx, |workspace, cx| {
                         workspace.new_query(&NewQuery, window, cx);
@@ -4189,7 +4195,7 @@ fn diagram_button(
             t,
         )
         .debug_selector(|| "show-diagram".into())
-        .tooltip("Show this table among its parents and children")
+        .tooltip(crate::i18n::t("diagram.show_neighbourhood"))
         .on_click(cx.listener(move |workspace, _: &ClickEvent, window, cx| {
             workspace.run_command(command.clone(), window, cx);
         })),

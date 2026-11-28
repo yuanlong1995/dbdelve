@@ -1405,7 +1405,7 @@ impl DiagramView {
                         .child(
                             ui::segmented_choice(
                                 "diagram-schema",
-                                "Schema",
+                                crate::i18n::t("diagram.schema"),
                                 !neighbourhood,
                                 true,
                                 inks,
@@ -1415,15 +1415,15 @@ impl DiagramView {
                         .child(
                             ui::segmented_choice(
                                 "diagram-neighbourhood",
-                                "Neighbourhood",
+                                crate::i18n::t("diagram.neighbourhood"),
                                 neighbourhood,
                                 centrable,
                                 inks,
                             )
                             .tooltip(match (centrable, neighbourhood) {
-                                (false, _) => "Focus a table to see its neighbourhood",
-                                (true, false) => "The focused table, its parents and children",
-                                (true, true) => "Centre on the focused table",
+                                (false, _) => crate::i18n::t("diagram.focus_hint"),
+                                (true, false) => crate::i18n::t("diagram.parents_children"),
+                                (true, true) => crate::i18n::t("diagram.centre"),
                             })
                             .on_click(cx.listener(|view, _, _, cx| view.show(true, cx))),
                         ),
@@ -1438,7 +1438,7 @@ impl DiagramView {
                         .text_size(px(layout::chrome(layout::TEXT_SM)))
                         .text_color(inks.text_muted)
                         .whitespace_nowrap()
-                        .child("Keys only")
+                        .child(crate::i18n::t("diagram.keys_only"))
                         .child(
                             ui::switch("diagram-keys-only", self.keys_only, inks).on_click(
                                 cx.listener(|view, _, _, cx| {
@@ -1450,7 +1450,7 @@ impl DiagramView {
                 .child(rule(inks))
                 .child(
                     tool("diagram-zoom-out", icon::MINIMIZE)
-                        .tooltip_with_action("Zoom out", &ZoomEditorOut, Some("Diagram"))
+                        .tooltip_with_action(crate::i18n::t("diagram.zoom_out"), &ZoomEditorOut, Some("Diagram"))
                         .on_click(cx.listener(|view, _, _, cx| view.step_zoom(false, cx))),
                 )
                 .child(
@@ -1462,30 +1462,30 @@ impl DiagramView {
                         inks,
                     )
                     .w(px(layout::chrome(ZOOM_READOUT_WIDTH)))
-                    .tooltip("Zoom to 100%")
+                    .tooltip(crate::i18n::t("diagram.zoom_100"))
                     .on_click(cx.listener(|view, _, _, cx| view.zoom_to(1.0, cx))),
                 )
                 .child(
                     tool("diagram-zoom-in", icon::PLUS)
-                        .tooltip_with_action("Zoom in", &ZoomEditorIn, Some("Diagram"))
+                        .tooltip_with_action(crate::i18n::t("diagram.zoom_in"), &ZoomEditorIn, Some("Diagram"))
                         .on_click(cx.listener(|view, _, _, cx| view.step_zoom(true, cx))),
                 )
                 .child(
                     tool("diagram-fit", icon::FIT)
-                        .tooltip_with_action("Fit", &ResetEditorZoom, Some("Diagram"))
+                        .tooltip_with_action(crate::i18n::t("diagram.fit"), &ResetEditorZoom, Some("Diagram"))
                         .on_click(cx.listener(|view, _, _, cx| view.fit(cx))),
                 )
                 .child(rule(inks))
                 .child(
                     tool("diagram-find", icon::SEARCH)
-                        .tooltip_with_action("Find table", &FindInDiagram, Some("Diagram"))
+                        .tooltip_with_action(crate::i18n::t("diagram.find_table"), &FindInDiagram, Some("Diagram"))
                         .on_click(cx.listener(|view, _, window, cx| view.find(window, cx))),
                 )
                 .child({
                     let view = cx.entity().downgrade();
                     tool("diagram-export", icon::EXPORT)
                         .debug_selector(|| "diagram-export".into())
-                        .tooltip("Export")
+                        .tooltip(crate::i18n::t("diagram.export"))
                         .dropdown_menu(move |menu, _, _| export_menu(menu, &view))
                 }),
         )
@@ -1622,12 +1622,12 @@ impl DiagramView {
             },
             Subject::Stub(_) => format!("in {schema}").into(),
         };
-        let action = |id: &'static str, path, label: &'static str, structure: bool| {
+        let action = |id: &'static str, path, label: String, structure: bool| {
             let binding: &dyn gpui::Action = match structure {
                 true => &OpenDiagramStructure,
                 false => &OpenDiagramTable,
             };
-            ui::icon_label_button(id, path, label, Tone::Quiet, Control::Compact, inks)
+            ui::icon_label_button(id, path, label.clone(), Tone::Quiet, Control::Compact, inks)
                 .tooltip_with_action(label, binding, Some("Diagram"))
                 .on_click(cx.listener(move |view, _, _, cx| view.open(structure, cx)))
         };
@@ -1677,11 +1677,11 @@ impl DiagramView {
                         .flex_none()
                         .flex()
                         .gap(px(layout::SPACE_XS))
-                        .child(action("diagram-open-data", icon::TABLE, "Open data", false))
+                        .child(action("diagram-open-data", icon::TABLE, crate::i18n::t("diagram.open_data"), false))
                         .child(action(
                             "diagram-structure",
                             icon::STRUCTURE,
-                            "Structure",
+                            crate::i18n::t("diagram.structure"),
                             true,
                         )),
                 ),
@@ -1696,7 +1696,7 @@ impl DiagramView {
         let find = match &mut self.find {
             Some(find) => find,
             None => {
-                let input = cx.new(|cx| InputState::new(window, cx).placeholder("Find a table…"));
+                let input = cx.new(|cx| InputState::new(window, cx).placeholder(crate::i18n::t("diagram.find_placeholder")));
                 let changes = cx.subscribe_in(&input, window, Self::find_event);
                 self.find.insert(Find {
                     input,
@@ -1892,7 +1892,7 @@ impl DiagramView {
         };
         let count: SharedString = match (find.query.is_empty(), find.results.len()) {
             (true, _) => "".into(),
-            (false, 0) => "None".into(),
+            (false, 0) => crate::i18n::t("diagram.none").into(),
             (false, matches) => matches.to_string().into(),
         };
         let rows = find
@@ -2631,7 +2631,12 @@ impl Render for DiagramView {
                 .child(text)
         };
         match &self.load {
-            Load::Loading => surface.child(note("Reading the schema…".into(), t.text_muted.into())),
+            Load::Loading => {
+                surface.child(note(
+                    SharedString::from(crate::i18n::t("diagram.reading_schema")),
+                    t.text_muted.into(),
+                ))
+            }
             Load::Failed(message) => surface.child(note(message.clone(), t.danger.into())),
             Load::Ready(_) => {
                 let minimap = self.minimap(cx);
@@ -2676,7 +2681,7 @@ fn export_menu(menu: PopupMenu, view: &WeakEntity<DiagramView>) -> PopupMenu {
     let copy = view.clone();
     let menu = menu
         .item(
-            PopupMenuItem::new("Copy as Mermaid").on_click(move |_, _, cx| {
+            PopupMenuItem::new(crate::i18n::t("diagram.copy_mermaid")).on_click(move |_, _, cx| {
                 _ = copy.update(cx, |_, cx| cx.emit(DiagramEvent::CopyMermaid));
             }),
         )

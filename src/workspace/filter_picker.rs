@@ -191,7 +191,7 @@ impl PickerSection {
         let seed = saved.join(", ");
         let pattern_field = cx.new(|cx| {
             let mut field =
-                InputState::new(window, cx).placeholder("Patterns, e.g. prod_*, ?_test");
+                InputState::new(window, cx).placeholder(crate::i18n::t("placeholder.patterns"));
             field.set_value(seed, window, cx);
             field
         });
@@ -204,8 +204,12 @@ impl PickerSection {
             },
         )
         .detach();
-        let search =
-            cx.new(|cx| InputState::new(window, cx).placeholder(format!("Search {}", which.key())));
+        let search = cx.new(|cx| {
+            InputState::new(window, cx).placeholder(crate::i18n::t_replace(
+                "filter.search",
+                &[("{noun}", which.key())],
+            ))
+        });
         cx.subscribe(&search, |_, _, event: &InputEvent, cx| {
             if matches!(event, InputEvent::Change) {
                 cx.notify();
@@ -459,17 +463,26 @@ impl FilterPicker {
     pub(crate) fn status_line(&self, which: Which) -> Option<String> {
         let key = which.key();
         Some(match &self.section(which)?.listing {
-            Listing::Loading => format!("Listing {key}…"),
-            Listing::Failed(message) => format!("The list of {key} could not be read: {message}"),
+            Listing::Loading => crate::i18n::t_replace("filter.listing", &[("{key}", key)]),
+            Listing::Failed(message) => crate::i18n::t_replace(
+                "filter.list_failed",
+                &[("{key}", key), ("{message}", message)],
+            ),
             Listing::Loaded(names) if names.is_empty() => match which {
-                Which::Databases => "The server lists no databases.".into(),
+                Which::Databases => crate::i18n::t("filter.no_databases"),
                 Which::Schemas => match self.own_database.as_deref() {
-                    Some(database) => format!("No schemas in {database}."),
-                    None => "No schemas.".into(),
+                    Some(database) => crate::i18n::t_replace(
+                        "filter.no_schemas_in",
+                        &[("{database}", database)],
+                    ),
+                    None => crate::i18n::t("filter.no_schemas"),
                 },
                 Which::Tables => match &self.tables {
-                    Some(tables) => format!("No tables in {}.", tables.scope.schema),
-                    None => "No tables.".into(),
+                    Some(tables) => crate::i18n::t_replace(
+                        "filter.no_tables_in",
+                        &[("{place}", tables.scope.schema.as_str())],
+                    ),
+                    None => crate::i18n::t("filter.no_tables"),
                 },
             },
             Listing::Loaded(_) => return None,
@@ -478,7 +491,7 @@ impl FilterPicker {
 
     /// What a section says when its search leaves no name drawn.
     pub(crate) fn no_match_line(&self, which: Which) -> String {
-        format!("No {} matches the search.", which.noun(1))
+        crate::i18n::t_replace("filter.no_search_match", &[("{noun}", which.noun(1))])
     }
 
     /// Whether either list holds anything Remove Filter would empty.
@@ -517,13 +530,13 @@ impl FilterPicker {
         kind_hint(*kind)
     }
 
-    pub(crate) fn heading(&self) -> &'static str {
+    pub(crate) fn heading(&self) -> String {
         if self.tables.is_some() {
-            return "Filter Tables";
+            return crate::i18n::t("filter.tables_title");
         }
         match self.schemas {
-            Some(_) => "Filter databases and schemas",
-            None => "Filter databases",
+            Some(_) => crate::i18n::t("filter.databases_schemas"),
+            None => crate::i18n::t("filter.databases"),
         }
     }
 
@@ -761,7 +774,7 @@ impl Workspace {
             return;
         }
         if found.connection().is_none() {
-            self.note("The connection is not open.".into(), cx);
+            self.note(crate::i18n::t("notice.connection_not_open"), cx);
             return;
         }
         let wants_schemas = lists_schemas(levels);
@@ -1232,7 +1245,7 @@ impl Workspace {
                         .child(
                             button(
                                 SharedString::from(format!("filter-picker-retry-button-{key}")),
-                                "Retry Listing",
+                                crate::i18n::t("filter.retry"),
                                 Tone::Quiet,
                                 Control::Compact,
                                 t,
@@ -1315,7 +1328,7 @@ impl Workspace {
         // Select and Clear act on the rows drawn, so they have none to act on
         // until the names are read and the search leaves some.
         let acts = !shown.is_empty();
-        let action = |selector: String, label: &'static str, on: bool, cx: &mut Context<Self>| {
+        let action = |selector: String, label: String, on: bool, cx: &mut Context<Self>| {
             div().debug_selector(move || selector.clone()).child(
                 button_inked(
                     SharedString::from(format!("{label}-{key}")),
@@ -1353,13 +1366,13 @@ impl Workspace {
                     .gap(px(layout::SPACE_XS))
                     .child(action(
                         format!("filter-picker-select-all-{key}"),
-                        "Select Names",
+                        crate::i18n::t("filter.select_names"),
                         true,
                         cx,
                     ))
                     .child(action(
                         format!("filter-picker-clear-{key}"),
-                        "Clear Names",
+                        crate::i18n::t("filter.clear_names"),
                         false,
                         cx,
                     )),
@@ -1381,7 +1394,7 @@ impl Workspace {
                 div()
                     .text_size(text_size)
                     .text_color(t.text_muted)
-                    .child("* matches any run of characters and ? matches one. Case is ignored."),
+                    .child(crate::i18n::t("filter.patterns_help")),
             )
             .into_any_element();
         let caption = match which {
@@ -1470,7 +1483,7 @@ impl Workspace {
                             .flex()
                             .flex_col()
                             .gap(px(layout::SPACE_XS))
-                            .child(section_label(t, picker.heading()))
+                            .child(section_label(t, &picker.heading()))
                             .child(
                                 div()
                                     .text_size(text_size)
@@ -1503,7 +1516,7 @@ impl Workspace {
                                     .child(
                                         button_inked(
                                             "filter-picker-remove-button",
-                                            "Remove Filter",
+                                            crate::i18n::t("filter.remove"),
                                             Tone::Quiet,
                                             Control::Standard,
                                             quiet_ink(t, removable),
@@ -1528,7 +1541,7 @@ impl Workspace {
                                             1,
                                             button(
                                                 "filter-picker-discard",
-                                                "Discard Changes",
+                                                crate::i18n::t("filter.discard"),
                                                 Tone::Quiet,
                                                 Control::Standard,
                                                 t,
@@ -1549,7 +1562,7 @@ impl Workspace {
                                             0,
                                             button(
                                                 "filter-picker-save",
-                                                "Save Filter",
+                                                crate::i18n::t("filter.save"),
                                                 Tone::Primary,
                                                 Control::Standard,
                                                 t,
