@@ -826,11 +826,7 @@ impl Workspace {
             },
         };
         if running {
-            self.note(
-                "A statement is still running on this tab. Sort once it finishes, or cancel it."
-                    .into(),
-                cx,
-            );
+            self.note(crate::i18n::t("edit.sort_busy"), cx);
             return false;
         }
         if queued.is_some() && unfinished {
